@@ -64,7 +64,7 @@ end
 
 function PT:JoinTaxiChannel()
     if self:GetChannelNumber() then return true end
-    local join = JoinPermanentChannel or JoinChannelByName
+    local join = JoinTemporaryChannel or JoinPermanentChannel or JoinChannelByName
     if type(join) ~= "function" then return false end
     local ok = pcall(join, PT.CHANNEL_NAME)
     C_Timer.After(1.0, function()
@@ -492,10 +492,17 @@ function PT:Init()
     if self.BuildTradeBar then self:BuildTradeBar() end
     if self.InitMinimap then self:InitMinimap() end
 
-    -- Channel leicht verzoegert joinen damit /1 /2 /3 zuerst belegt werden
-    C_Timer.After(2.5, function()
-        PT:JoinTaxiChannel()
-    end)
+    -- Erst joinen wenn Allgemein (/1) schon verbunden ist, damit PortalTaxi nie Slot 1 belegt
+    local function tryDelayedJoin(attempt)
+        if PT:GetChannelNumber() then return end
+        local ch1 = GetChannelName and L.Public(GetChannelName(1))
+        if (type(ch1) == "number" and ch1 > 0) or attempt >= 3 then
+            PT:JoinTaxiChannel()
+        else
+            C_Timer.After(3.0, function() tryDelayedJoin(attempt + 1) end)
+        end
+    end
+    C_Timer.After(4.0, function() tryDelayedJoin(1) end)
 
     self:Print("Bereit! /pt zum Oeffnen (" .. (self:IsMage() and "Magier Bounty-Board" or "Kunden-Taxi") .. ").")
 end
