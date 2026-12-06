@@ -35,7 +35,7 @@ function PT:InitMinimap()
         b.icon = b:CreateTexture(nil, "ARTWORK")
         b.icon:SetSize(20, 20)
         b.icon:SetPoint("CENTER", 0, 1)
-        b.icon:SetTexture("Interface\\Icons\\Spell_Arcane_PortalStormWind")
+        b.icon:SetTexture("Interface\\AddOns\\PortalTaxi\\Media\\logo")
         b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
         b.border = b:CreateTexture(nil, "OVERLAY")

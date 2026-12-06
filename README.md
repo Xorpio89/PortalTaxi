@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" width="180" alt="PortalTaxi Logo">
+</p>
+
 # PortalTaxi (WoW Forever 1.60.x)
 
 **Turn *Scroll of Liminal Passage* (`213548`) into an on-demand Uber service for Azeroth.**  

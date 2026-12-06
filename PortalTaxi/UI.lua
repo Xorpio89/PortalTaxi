@@ -23,6 +23,7 @@ local I = {
     whisper = "Interface\\Icons\\INV_Letter_15",
     party   = "Interface\\Icons\\INV_Misc_GroupLooking",
     portal  = "Interface\\Icons\\Spell_Arcane_PortalStormWind",
+    logo    = "Interface\\AddOns\\PortalTaxi\\Media\\logo",
     Alliance = "Interface\\Icons\\INV_BannerPVP_02",
     Horde    = "Interface\\Icons\\INV_BannerPVP_01",
 }
@@ -163,7 +164,7 @@ function PT:BuildUI()
     tinsert(UISpecialFrames, "PortalTaxiFrame")
 
     -- Header
-    makeIcon(f, I.portal, 22, 18, 42)
+    makeIcon(f, I.logo, 22, 18, 42)
     makeLabel(f, "PORTAL TAXI", 76, 20, 220, "GameFontNormalLarge", C.text)
     makeLabel(f, "Rolle des Schwellenuebergangs  ·  Bounty & Mage-Service", 76, 44, 340, "GameFontHighlightSmall", C.muted)
 
@@ -841,7 +842,7 @@ function PT:BuildTradeBar()
     bar:SetSize(336, 46)
     bar:SetPoint("BOTTOMLEFT", TradeFrame, "TOPLEFT", 0, 4)
     backdrop(bar, C.bg, C.accent)
-    makeIcon(bar, I.portal, 8, 9, 28)
+    makeIcon(bar, I.logo, 8, 9, 28)
     bar.text = makeLabel(bar, "", 42, 7, 178, "GameFontHighlightSmall", C.text)
     bar.sub = makeLabel(bar, "", 42, 24, 178, "GameFontNormalSmall", C.muted)
     bar.btn = makeButton(bar, "Bounty einlegen", 222, 9, 106, 28, function()

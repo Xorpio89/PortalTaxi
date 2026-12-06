@@ -2,8 +2,8 @@
 ## Title: PortalTaxi
 ## Notes: Mage Portal Bounties & Scroll of Liminal Passage Taxi Service for WoW Forever. /pt
 ## Author: Xorpio89 (Oliver)
-## Version: 1.0.0-beta
-## IconTexture: Interface\Icons\Spell_Arcane_PortalStormWind
+## Version: 1.0.2-beta
+## IconTexture: Interface\AddOns\PortalTaxi\Media\logo
 ## OptionalDeps: Auctionator
 ## SavedVariables: PortalTaxiDB
 
