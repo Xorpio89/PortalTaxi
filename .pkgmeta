@@ -1,0 +1,14 @@
+package-as: PortalTaxi
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .gitignore
+  - docs
+  - CHANGELOG.md
+  - LICENSE
+  - README.md
+  - "*.zip"
