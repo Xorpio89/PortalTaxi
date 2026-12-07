@@ -15,6 +15,10 @@ Stuck at a remote inn like **Everlook**, **Gadgetzan**, or **Booty Bay** with yo
 
 ## How It Works
 
+### Multilingual (7 Languages Built-In)
+- Automatically adapts UI, city names, whispers, and ads to **English, German, Spanish, Portuguese, French, Italian, or Russian** (`GetLocale()`), or switch anytime via the header **`Lang:`** button / `/pt lang`.
+- The hybrid Trade/General chat scanner parses portal requests across all 7 languages simultaneously.
+
 ### For Travelers (Any Class & Alts)
 1. **Live On-Duty Mage Roster:** Browse **Magier im Dienst** right inside `/pt` (populated by PortalTaxi addon beacons + Trade chat mage ads) and click **`Anfragen`** for a 1-click pre-filled whisper request!
 2. Step inside any inn / resting area — **PortalTaxi** checks `IsResting()` automatically and warns you if *Scroll of Liminal Passage* wouldn't work yet.
@@ -44,6 +48,7 @@ Stuck at a remote inn like **Everlook**, **Gadgetzan**, or **Booty Bay** with yo
 - `/pt join` — Manually join the `#PortalTaxi` cross-layer channel
 - `/pt clear` — Clear current bounties and mage roster
 - `/pt minimap` — Toggle the minimap button
+- `/pt lang` — Switch UI language (`Auto / EN / DE / ES / PT / FR / IT / RU`)
 - `/pt help` — Show slash commands
 
 ---

@@ -7,13 +7,17 @@
 **Turn *Scroll of Liminal Passage* (`213548`) into an on-demand Uber service for Azeroth.**  
 Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a gold bounty for a capital portal — Mages see live bounties on a dark-theme Bounty Board, teleport straight to the customer's inn with 1 click, verify payment in the trade bar, and drop the portal.
 
-![Client](https://img.shields.io/badge/WoW_Forever-1.60.1-7c3aed) ![Version](https://img.shields.io/badge/version-1.1.0-gold) ![CurseForge](https://img.shields.io/badge/CurseForge-Approved-f16436) ![License](https://img.shields.io/badge/license-MIT-green)
+![Client](https://img.shields.io/badge/WoW_Forever-1.60.1-7c3aed) ![Version](https://img.shields.io/badge/version-1.2.0-gold) ![CurseForge](https://img.shields.io/badge/CurseForge-Approved-f16436) ![Languages](https://img.shields.io/badge/Languages-7_(EN%2FDE%2FES%2FPT%2FFR%2FIT%2FRU)-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 **CurseForge:** [PortalTaxi (WoW Forever)](https://www.curseforge.com/wow/addons/portaltaxi-forever)
 
 ---
 
 ## Features
+
+### Multilingual UI & Chat Scanner (7 Languages)
+- **Full Localization:** Auto-detects WoW client locale (`enUS/enGB`, `deDE`, `esES/esMX`, `ptBR`, `frFR`, `itIT`, `ruRU`) with an instant **in-window `Lang` switcher** (`Auto -> EN -> DE -> ES -> PT -> FR -> IT -> RU`) — no `/reload` required.
+- **Cross-Language Chat Parsing:** Understands portal requests & capital names across all 7 languages simultaneously (e.g., *Stormwind / Sturmwind / Ventormenta / Ventobravo / Hurlevent / Roccavento / Штормград*) via UTF-8-safe matching.
 
 ### For Travelers (Non-Mages & Alts)
 - **Live On-Duty Mage Roster (`Magier im Dienst`):** See active Mages currently on duty (from `#PortalTaxi` addon beacons or `/2` Trade ads) with their current zone, minimum fee, and reagent status (`Rolle ✓`), and whisper them directly with **1 click (`Anfragen`)**.
@@ -39,7 +43,7 @@ Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a
 
 ## Installation
 
-1. Install via **[CurseForge](https://www.curseforge.com/wow/addons/portaltaxi-forever)** or download the latest **`PortalTaxi-v1.1.0.zip`** from [Releases](../../releases/latest).
+1. Install via **[CurseForge](https://www.curseforge.com/wow/addons/portaltaxi-forever)** or download the latest **`PortalTaxi-v1.2.0.zip`** from [Releases](../../releases/latest).
 2. Extract so the folder path is:
    ```text
    World of Warcraft/_forever_/Interface/AddOns/PortalTaxi/PortalTaxi.toc
@@ -56,6 +60,7 @@ Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a
 - `/pt join` — Join the `#PortalTaxi` cross-layer channel
 - `/pt clear` — Clear current open bounties and mage roster
 - `/pt minimap` — Show/hide the minimap button
+- `/pt lang` — Cycle UI & chat language (`Auto / EN / DE / ES / PT / FR / IT / RU`)
 - `/pt help` — Print available slash commands
 
 ---

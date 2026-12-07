@@ -18,7 +18,7 @@ PT.state = {
         playerAccepted = false,
         targetAccepted = false,
     },
-    status = "Bereit. Waehle Kunden-Bestellung oder das Magier Bounty-Board.",
+    status = nil,
 }
 
 function PT:Print(text)
@@ -80,14 +80,14 @@ function PT:GetCurrentLocationText()
     local sub = L.Clean(GetSubZoneText and GetSubZoneText())
     local zone = L.Clean(GetRealZoneText and GetRealZoneText() or (GetZoneText and GetZoneText()))
     local text = ""
-    if sub ~= "" and zone ~= "" and sub ~= zone then
+    if zone ~= "" and sub ~= "" and sub ~= zone then
         text = sub .. " - " .. zone
     elseif zone ~= "" then
         text = zone
     elseif sub ~= "" then
         text = sub
     else
-        text = "Unbekannter Ort"
+        text = self:T("UNKNOWN_LOC")
     end
     -- Klammern entfernen damit unser Chat-Parser Ort & (Gasthaus)-Tag eindeutig trennt
     return (text:gsub("[%(%)]", ""))
@@ -110,16 +110,16 @@ end
 
 function PT:OpenChatWithText(line)
     if InCombatLockdown() then
-        self:Notify("Im Kampf kann kein Chat-Entwurf geoeffnet werden.")
+        self:Notify(self:T("MSG_COMBAT"))
         return false
     end
     if L.ChatLocked() then
-        self:Notify("Chat-Eingabe ist momentan vom Client gesperrt.")
+        self:Notify(self:T("MSG_CHAT_LOCKED"))
         return false
     end
     local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
     if type(open) ~= "function" then
-        self:Print("Kopiere in den Chat: " .. tostring(line))
+        self:Print(self:T("MSG_COPY_CHAT", tostring(line)))
         return false
     end
     C_Timer.After(0, function()
@@ -132,7 +132,7 @@ function PT:PostCustomerOrder(useTradeChannel)
     local dest = PT.DEST_BY_CODE[self.db.customer.destCode] or PT.DESTINATIONS[1]
     local bountyCopper = tonumber(self.db.customer.bountyCopper) or 15000
     if bountyCopper <= 0 then
-        return self:Notify("Bitte erst einen gueltigen Bounty-Betrag waehlen (> 0).")
+        return self:Notify(self:T("MSG_NEED_BOUNTY"))
     end
     local resting = not not L.Public(IsResting and IsResting())
     local customLoc = self.ui and self.ui.custLocCustom and (L.Clean(self.ui.custLocCustom:GetText()):gsub("[%(%)]", "")) or ""
@@ -162,9 +162,9 @@ function PT:PostCustomerOrder(useTradeChannel)
 
     if self:OpenChatWithText(prefix .. body) then
         if not resting then
-            self:Notify("Entwurf geoeffnet — ACHTUNG: Du bist aktuell NICHT in einem Gasthaus! Bitte Enter druecken oder erst ins Inn gehen.")
+            self:Notify(self:T("MSG_DRAFT_NO_REST"))
         else
-            self:Notify("Bounty-Entwurf in der Chatzeile geoeffnet! Einfach Enter druecken zum Senden.")
+            self:Notify(self:T("MSG_DRAFT_OK"))
         end
     end
 end
@@ -173,17 +173,12 @@ function PT:PostMageAd()
     local tid = self:GetTradeChannelNumber()
     local minPrice = L.FormatMoney(self.db.mage.adCopper or 15000, false)
     local loc = self:GetCurrentLocationText()
-    local msg = string.format(
-        "/%d [PortalTaxi] Magier im Dienst in %s (Rolle des Schwellenuebergangs bereit)! Port ins Gasthaus + Portal ab %s – /pt oder whisper!",
-        tid,
-        loc,
-        minPrice
-    )
+    local msg = string.format(self:T("CHAT_MAGE_AD"), tid, loc, minPrice)
     if #msg > 255 then
-        msg = string.format("/%d [PortalTaxi] Mage-Taxi bereit (Rolle des Schwellenuebergangs)! Port ins Gasthaus + Portal SW/IF/Darnassus ab %s!", tid, minPrice)
+        msg = string.format(self:T("CHAT_MAGE_AD_SHORT"), tid, minPrice)
     end
     if self:OpenChatWithText(msg) then
-        self:Notify("Mage-Werbung fuer /" .. tid .. " geoeffnet — mit Enter absenden.")
+        self:Notify(self:T("MSG_AD_OPENED", tid))
     end
 end
 
@@ -285,6 +280,24 @@ function PT:CycleMageSort()
     if self.RefreshUI then self:RefreshUI() end
 end
 
+function PT:CycleLanguage()
+    if not self.db then return end
+    self.db.ui = type(self.db.ui) == "table" and self.db.ui or {}
+    local cur = self:GetLocalePreference()
+    local nextLoc = PT.LOCALE_ORDER[1]
+    for i, code in ipairs(PT.LOCALE_ORDER) do
+        if code == cur then
+            nextLoc = PT.LOCALE_ORDER[(i % #PT.LOCALE_ORDER) + 1]
+            break
+        end
+    end
+    self.db.ui.locale = nextLoc
+    if self.BuildDestCards then self:BuildDestCards(true) end
+    if self.ApplyLocaleToUI then self:ApplyLocaleToUI() end
+    local displayName = PT.LOCALE_NAMES[nextLoc] or nextLoc
+    self:Notify(self:T("MSG_LANG_SET", displayName))
+end
+
 function PT:ClearBounties()
     self.state.bounties = {}
     self.state.bountyById = {}
@@ -292,7 +305,7 @@ function PT:ClearBounties()
     self.state.activeJob = nil
     self.state.mages = {}
     self.state.mageById = {}
-    self:Notify("Bounty- & Magier-Liste geleert.")
+    self:Notify(self:T("MSG_CLEARED"))
 end
 
 function PT:AddOrUpdateMage(entry)
@@ -394,13 +407,11 @@ end
 function PT:SetMageOnDuty(flag)
     if not self.db then return end
     if flag and not self:IsMage() then
-        return self:Notify("Nur Magier koennen den Dienst-Status aktivieren.")
+        return self:Notify(self:T("MSG_MAGE_NEED_ONLY"))
     end
     self.db.mage.onDuty = not not flag
     self:BroadcastMageDuty(not self.db.mage.onDuty)
-    self:Notify(self.db.mage.onDuty
-        and "Magier-Status: IM DIENST ✓ (fuer Kunden im Taxi-Tab sichtbar)."
-        or "Magier-Status: Feierabend / Offline.")
+    self:Notify(self:T(self.db.mage.onDuty and "MSG_DUTY_ON" or "MSG_DUTY_OFF"))
 end
 
 function PT:SendJobStatusWhisper(targetName, status, destCode)
@@ -414,8 +425,8 @@ end
 
 function PT:RequestMageTaxi(mage)
     if not mage or not mage.sender then return end
-    if InCombatLockdown() then return self:Notify("Im Kampf nicht moeglich.") end
-    if L.ChatLocked() then return self:Notify("Whisper ist momentan vom Client gesperrt.") end
+    if InCombatLockdown() then return self:Notify(self:T("MSG_COMBAT")) end
+    if L.ChatLocked() then return self:Notify(self:T("MSG_CHAT_LOCKED")) end
     local dest = PT.DEST_BY_CODE[self.db.customer.destCode] or PT.DESTINATIONS[1]
     local bountyCopper = tonumber(self.db.customer.bountyCopper) or 15000
     local resting = not not L.Public(IsResting and IsResting())
@@ -437,14 +448,14 @@ function PT:RequestMageTaxi(mage)
         C_Timer.After(0, function()
             pcall(ChatFrameUtil.SendTellWithMessage, mage.sender, msg)
         end)
-        self:Notify("Anfrage an Magier " .. mage.sender .. " geoeffnet — mit Enter absenden.")
+        self:Notify(self:T("MSG_REQ_OPENED", mage.sender))
     elseif ChatFrame_SendTell then
         C_Timer.After(0, function()
             pcall(ChatFrame_SendTell, mage.sender)
             local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
             if open then pcall(open, msg, DEFAULT_CHAT_FRAME) end
         end)
-        self:Notify("Anfrage an Magier " .. mage.sender .. " geoeffnet — mit Enter absenden.")
+        self:Notify(self:T("MSG_REQ_OPENED", mage.sender))
     end
 end
 
@@ -515,7 +526,7 @@ function PT:InjectDemoBounties()
         seenAt = now - 40,
     })
     self:SelectBounty("Demojaeger:1")
-    self:Notify("3 Test-Bounties & 2 Test-Magier geladen. Du kannst alle Tabs durchklicken.")
+    self:Notify(self:T("MSG_DEMO_LOADED"))
 end
 
 function PT:IsPlayerInGroup(fullName)
@@ -543,8 +554,8 @@ end
 
 function PT:InviteSelectedCustomer()
     local b = self:GetSelectedBounty()
-    if not b then return self:Notify("Bitte erst einen Auftrag aus der Liste waehlen.") end
-    if InCombatLockdown() then return self:Notify("Im Kampf nicht moeglich.") end
+    if not b then return self:Notify(self:T("MSG_NEED_SELECT")) end
+    if InCombatLockdown() then return self:Notify(self:T("MSG_COMBAT")) end
     if not self.state.activeJob or self.state.activeJob.bounty.id ~= b.id then
         self:SelectBounty(b.id)
     end
@@ -553,41 +564,42 @@ function PT:InviteSelectedCustomer()
         pcall(inv, b.sender)
         self.state.activeJob.invited = true
         self:SendJobStatusWhisper(b.sender, "ACCEPTED", b.dest.code)
-        self:Notify("Einladung an " .. b.sender .. " gesendet. Sobald er annimmt: Rolle nutzen!")
+        self:Notify(self:T("MSG_INVITE_SENT", b.sender))
         if self.db.mage.autoWhisper then
             self:WhisperSelectedCustomer()
         end
     else
-        self:Notify("InviteUnit nicht verfuegbar. Lade " .. b.sender .. " manuell ein.")
+        self:Notify(self:T("MSG_NO_INVITE_API", b.sender))
     end
 end
 
 function PT:WhisperSelectedCustomer()
     local b = self:GetSelectedBounty()
-    if not b then return self:Notify("Bitte erst einen Auftrag waehlen.") end
-    if InCombatLockdown() then return self:Notify("Im Kampf nicht moeglich.") end
-    if L.ChatLocked() then return self:Notify("Whisper ist momentan vom Client gesperrt.") end
-    local priceStr = b.bountyCopper > 0 and L.FormatMoney(b.bountyCopper) or "abgemachtem Preis"
+    if not b then return self:Notify(self:T("MSG_NEED_SELECT")) end
+    if InCombatLockdown() then return self:Notify(self:T("MSG_COMBAT")) end
+    if L.ChatLocked() then return self:Notify(self:T("MSG_CHAT_LOCKED")) end
+    local priceStr = b.bountyCopper > 0 and L.FormatMoney(b.bountyCopper) or self:T("NEGOTIABLE")
+    local destLabel = self:GetDestLabel(b.dest)
     local msg = string.format(
-        "Hi! Bin mit PortalTaxi unterwegs zu dir (%s) fuer Portal nach %s (%s). Bitte im Gasthaus bleiben – Einladung ist raus!",
-        b.location or "Gasthaus",
-        b.dest.label,
+        self:T("CHAT_WHISPER_OMW"),
+        b.location or self:T("CHAT_REST_YES"),
+        destLabel,
         priceStr
     )
     if ChatFrameUtil and ChatFrameUtil.SendTellWithMessage then
         C_Timer.After(0, function()
             pcall(ChatFrameUtil.SendTellWithMessage, b.sender, msg)
         end)
-        self:Notify("Whisper an " .. b.sender .. " geoeffnet — mit Enter absenden.")
+        self:Notify(self:T("MSG_WHISPER_OPENED", b.sender))
     elseif ChatFrame_SendTell then
         C_Timer.After(0, function()
             pcall(ChatFrame_SendTell, b.sender)
             local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
             if open then pcall(open, msg, DEFAULT_CHAT_FRAME) end
         end)
-        self:Notify("Whisper an " .. b.sender .. " geoeffnet — mit Enter absenden.")
+        self:Notify(self:T("MSG_WHISPER_OPENED", b.sender))
     else
-        self:Notify("Whisper-API nicht verfuegbar. Nutze /w \"" .. b.sender .. "\" manuell.")
+        self:Notify(self:T("MSG_NO_WHISPER_API", b.sender))
     end
 end
 
@@ -634,7 +646,7 @@ function PT:CompleteActiveJob(earnedCopper)
             break
         end
     end
-    self:Notify(string.format("Fahrt nach %s abgeschlossen! (+%s)", job.bounty.dest.label, L.FormatMoney(gain)))
+    self:Notify(self:T("MSG_PORTAL_DONE", self:GetDestLabel(job.bounty.dest), L.FormatMoney(gain)))
 end
 
 function PT:InsertTradeBounty(overrideCopper)
@@ -724,12 +736,12 @@ function PT:OnAddonMessage(prefix, rawMsg, distribution, sender)
             self.state.activeOrder.updatedAt = GetTime()
         end
         if parsed.status == "ACCEPTED" then
-            self:Notify("Magier " .. sender .. " hat deinen Auftrag uebernommen und ist unterwegs!")
+            self:Notify(self:T("MSG_LIVE_ACCEPTED", sender))
             if self.db.mage.soundAlert and PlaySound then pcall(PlaySound, 8959) end
         elseif parsed.status == "PORTING" then
-            self:Notify("Magier " .. sender .. " portet jetzt mit Rolle des Schwellenuebergangs zu dir!")
+            self:Notify(self:T("MSG_LIVE_PORTING", sender))
         elseif parsed.status == "DONE" then
-            self:Notify("Portal durch " .. sender .. " gestellt — gute Reise!")
+            self:Notify(self:T("MSG_LIVE_DONE", sender))
         end
     end
 end
@@ -764,6 +776,7 @@ function PT:Init()
 
     self.db.minimap = type(self.db.minimap) == "table" and self.db.minimap or { x = -0.78, y = 0.62, hide = false }
     self.db.ui = type(self.db.ui) == "table" and self.db.ui or {}
+    if not self.db.ui.locale then self.db.ui.locale = "AUTO" end
     if not self.db.ui.activeTab then
         self.db.ui.activeTab = self:IsMage() and "MAGE" or "CUSTOMER"
     end
@@ -811,7 +824,7 @@ function PT:Init()
         end)
     end
 
-    self:Print("Bereit! v" .. PT.VERSION .. " · /pt zum Oeffnen (" .. (self:IsMage() and "Magier Bounty-Board" or "Kunden-Taxi") .. ").")
+    self:Print(self:T("MSG_READY", PT.VERSION, self:IsMage() and self:T("ROLE_MAGE") or self:T("ROLE_CUST")))
 end
 
 local ev = CreateFrame("Frame")
@@ -885,7 +898,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, a
                 PT.state.activeJob.paid = true
                 PT.state.activeJob.paidCopper = paidAmount
                 PT:SyncJobProgress()
-                PT:Notify("Handel abgeschlossen (" .. L.FormatMoney(paidAmount) .. ") — jetzt Portal stellen!")
+                PT:Notify(self:T("MSG_TRADE_PAID", L.FormatMoney(paidAmount)))
             end
         end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -902,7 +915,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, a
                 job.scrolled = true
                 PT:SendJobStatusWhisper(job.bounty.sender, "PORTING", job.bounty.dest.code)
                 PT:SyncJobProgress()
-                PT:Notify("Zum Kunden geportet! Jetzt Bounty handeln & Portal stellen.")
+                PT:Notify(self:T("MSG_SCROLLED"))
             end
         end
     elseif event == "UI_SCALE_CHANGED" then
@@ -927,15 +940,17 @@ SlashCmdList.PORTALTAXI = function(raw)
         if PT.ToggleMinimap then PT:ToggleMinimap() end
     elseif raw == "join" then
         PT:JoinTaxiChannel()
-        PT:Notify("Versuche Channel #" .. PT.CHANNEL_NAME .. " beizutreten...")
+        PT:Notify(PT:T("MSG_JOINING", PT.CHANNEL_NAME))
     elseif raw == "clear" then
         PT:ClearBounties()
     elseif raw == "duty" then
         if PT.db and PT.db.mage then
             PT:SetMageOnDuty(not PT.db.mage.onDuty)
         end
+    elseif raw == "lang" then
+        PT:CycleLanguage()
     elseif raw == "help" then
-        PT:Print("Befehle: /pt | /pt duty (Im Dienst AN/AUS) | /pt demo | /pt join | /pt clear | /pt minimap")
+        PT:Print(PT:T("MSG_HELP"))
     else
         if PT.Toggle then PT:Toggle() end
     end

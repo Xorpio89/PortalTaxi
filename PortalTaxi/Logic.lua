@@ -1,6 +1,6 @@
 local _, PT = ...
 
-PT.VERSION = "1.1.0"
+PT.VERSION = "1.2.0"
 PT.CHANNEL_NAME = "PortalTaxi"
 PT.ADDON_PREFIX = "PTAXI"
 PT.SCROLL_ITEM = 213548 -- Rolle des Schwellenübergangs / Scroll of Liminal Passage
@@ -26,9 +26,35 @@ function L.ChatLocked()
     return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown()
 end
 
+local UTF8_LOWER_MAP = {
+    ["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü",
+    ["Á"] = "á", ["À"] = "à", ["Â"] = "â", ["Ã"] = "ã",
+    ["É"] = "é", ["È"] = "è", ["Ê"] = "ê",
+    ["Í"] = "í", ["Ì"] = "ì", ["Î"] = "î",
+    ["Ó"] = "ó", ["Ò"] = "ò", ["Ô"] = "ô", ["Õ"] = "õ",
+    ["Ú"] = "ú", ["Ù"] = "ù", ["Û"] = "û",
+    ["Ç"] = "ç", ["Ñ"] = "ñ", ["Ё"] = "ё",
+    ["А"] = "а", ["Б"] = "б", ["В"] = "в", ["Г"] = "г", ["Д"] = "д",
+    ["Е"] = "е", ["Ж"] = "ж", ["З"] = "з", ["И"] = "и", ["Й"] = "й",
+    ["К"] = "к", ["Л"] = "л", ["М"] = "м", ["Н"] = "н", ["О"] = "о",
+    ["П"] = "п", ["Р"] = "р", ["С"] = "с", ["Т"] = "т", ["У"] = "у",
+    ["Ф"] = "ф", ["Х"] = "х", ["Ц"] = "ц", ["Ч"] = "ч", ["Ш"] = "ш",
+    ["Щ"] = "щ", ["Ъ"] = "ъ", ["Ы"] = "ы", ["Ь"] = "ь", ["Э"] = "э",
+    ["Ю"] = "ю", ["Я"] = "я",
+}
+
+function L.LowerUTF8(str)
+    if type(str) ~= "string" then return "" end
+    local s = string.lower(str)
+    s = s:gsub("[\192-\255][\128-\191]+", function(ch)
+        return UTF8_LOWER_MAP[ch] or ch
+    end)
+    return s
+end
+
 function L.Matches(text, search)
     if not search or search == "" then return true end
-    return string.find(string.lower(tostring(text or "")), string.lower(search), 1, true) ~= nil
+    return string.find(L.LowerUTF8(tostring(text or "")), L.LowerUTF8(search), 1, true) ~= nil
 end
 
 function L.SafeName(name)
@@ -82,13 +108,13 @@ end
 PT.DESTINATIONS = {
     {
         code = "SW",
-        label = "Sturmwind",
+        label = "Stormwind",
         shortLabel = "SW",
         faction = "Alliance",
         spellID = 10059,
         icon = "Interface\\Icons\\Spell_Arcane_PortalStormWind",
         alwaysShow = true,
-        aliases = { "sturmwind", "stormwind", "sw" },
+        aliases = { "sturmwind", "stormwind", "ventormenta", "ventobravo", "hurlevent", "roccavento", "штормград", "шторм", "sw" },
     },
     {
         code = "IF",
@@ -98,7 +124,7 @@ PT.DESTINATIONS = {
         spellID = 11416,
         icon = "Interface\\Icons\\Spell_Arcane_PortalIronForge",
         alwaysShow = true,
-        aliases = { "ironforge", "eisenschmiede", "if" },
+        aliases = { "ironforge", "eisenschmiede", "forjaz", "altaforja", "forgefer", "forgiardente", "стальгорн", "иф", "if" },
     },
     {
         code = "DARN",
@@ -108,7 +134,7 @@ PT.DESTINATIONS = {
         spellID = 11419,
         icon = "Interface\\Icons\\Spell_Arcane_PortalDarnassus",
         alwaysShow = true,
-        aliases = { "darnassus", "darn", "darna" },
+        aliases = { "darnassus", "darna", "darn", "дарнас", "дарнасус" },
     },
     {
         code = "THER",
@@ -118,7 +144,7 @@ PT.DESTINATIONS = {
         spellID = 49360,
         icon = "Interface\\Icons\\Spell_Arcane_PortalTheramore",
         alwaysShow = false,
-        aliases = { "theramore" },
+        aliases = { "theramore", "терамор" },
     },
     {
         code = "EXO",
@@ -128,7 +154,7 @@ PT.DESTINATIONS = {
         spellID = 32266,
         icon = "Interface\\Icons\\Spell_Arcane_PortalExodar",
         alwaysShow = false,
-        aliases = { "exodar", "exo" },
+        aliases = { "exodar", "el exodar", "экзодар", "exo" },
     },
     {
         code = "OG",
@@ -138,7 +164,7 @@ PT.DESTINATIONS = {
         spellID = 11417,
         icon = "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar",
         alwaysShow = true,
-        aliases = { "orgrimmar", "og", "org" },
+        aliases = { "orgrimmar", "оргриммар", "оргри", "org", "og" },
     },
     {
         code = "UC",
@@ -148,7 +174,7 @@ PT.DESTINATIONS = {
         spellID = 11418,
         icon = "Interface\\Icons\\Spell_Arcane_PortalUnderCity",
         alwaysShow = true,
-        aliases = { "undercity", "unterstadt", "uc" },
+        aliases = { "undercity", "unterstadt", "entrañas", "entranas", "cidade baixa", "fossoyeuse", "sepulcra", "подгород", "андерсити", "uc" },
     },
     {
         code = "TB",
@@ -158,17 +184,17 @@ PT.DESTINATIONS = {
         spellID = 11420,
         icon = "Interface\\Icons\\Spell_Arcane_PortalThunderBluff",
         alwaysShow = true,
-        aliases = { "thunder bluff", "thunderbluff", "donnerfels", "tb", "df" },
+        aliases = { "thunder bluff", "thunderbluff", "donnerfels", "cima del trueno", "penhasco do trovão", "penhasco do trovao", "les pitons", "pitons du tonnerre", "picco del tuono", "громовой утес", "громовой утёс", "tb", "df" },
     },
     {
         code = "SM",
-        label = "Silbermond",
+        label = "Silvermoon",
         shortLabel = "SM",
         faction = "Horde",
         spellID = 32267,
         icon = "Interface\\Icons\\Spell_Arcane_PortalSilvermoon",
         alwaysShow = false,
-        aliases = { "silvermoon", "silbermond", "sm" },
+        aliases = { "silvermoon", "silbermond", "lunargenta", "luaprata", "lune-d'argent", "луносвет", "sm" },
     },
     {
         code = "DALA",
@@ -178,7 +204,7 @@ PT.DESTINATIONS = {
         spellID = 53142,
         icon = "Interface\\Icons\\Spell_Arcane_PortalDalaran",
         alwaysShow = false,
-        aliases = { "dalaran", "dala" },
+        aliases = { "dalaran", "dala", "даларан" },
     },
 }
 
@@ -201,7 +227,7 @@ end
 
 function L.ResolveDest(token)
     if not token or token == "" then return nil end
-    local lo = string.lower(L.Clean(token))
+    local lo = L.LowerUTF8(L.Clean(token))
     for _, d in ipairs(PT.DESTINATIONS) do
         if string.lower(d.code) == lo then return d end
         for _, alias in ipairs(d.aliases) do
@@ -242,14 +268,22 @@ end
 
 function L.ParseMoney(text)
     if type(text) ~= "string" then return nil end
-    local s = string.lower(text):gsub(",", "."):gsub("%s+", " ")
+    local s = L.LowerUTF8(text):gsub(",", "."):gsub("%s+", " ")
     local total = 0
     local matched = false
-    for num in s:gmatch("(%d+%.?%d*)%s*g") do
+    for num in s:gmatch("(%d+%.?%d*)%s*[gг]") do
         total = total + math.floor((tonumber(num) or 0) * 10000 + 0.5)
         matched = true
     end
-    for num in s:gmatch("(%d+)%s*s") do
+    for num in s:gmatch("(%d+%.?%d*)%s*oro") do
+        total = total + math.floor((tonumber(num) or 0) * 10000 + 0.5)
+        matched = true
+    end
+    for num in s:gmatch("(%d+%.?%d*)%s*ouro") do
+        total = total + math.floor((tonumber(num) or 0) * 10000 + 0.5)
+        matched = true
+    end
+    for num in s:gmatch("(%d+)%s*[sс]") do
         total = total + (tonumber(num) or 0) * 100
         matched = true
     end
@@ -258,7 +292,6 @@ function L.ParseMoney(text)
         matched = true
     end
     if not matched then
-        -- z. B. "biete 2" oder reine Zahl = Gold? Nur bei explizitem Kontext parsen, hier nil
         return nil
     end
     return total > 0 and total or nil
@@ -266,11 +299,11 @@ end
 
 function L.BuildOrderMessage(location, dest, bountyCopper, resting)
     local loc = L.Clean(location)
-    if loc == "" then loc = "Gasthaus" end
-    local destLabel = dest and dest.label or "Sturmwind"
+    if loc == "" then loc = PT:T("CHAT_REST_YES") end
+    local destLabel = PT.GetDestLabel and PT:GetDestLabel(dest) or (dest and dest.label or "Stormwind")
     local priceStr = L.FormatMoney(bountyCopper, false)
-    local restTag = resting and "Gasthaus" or "unterwegs"
-    local msg = string.format("[PortalTaxi] %s (%s) -> %s | Bounty: %s | Inv fuer Rolle!", loc, restTag, destLabel, priceStr)
+    local restTag = resting and PT:T("CHAT_REST_YES") or PT:T("CHAT_REST_NO")
+    local msg = string.format(PT:T("CHAT_ORDER"), loc, restTag, destLabel, priceStr)
     if #msg > 255 then
         msg = string.sub(msg, 1, 255)
     end
@@ -279,11 +312,11 @@ end
 
 function L.BuildMageRequestWhisper(location, dest, bountyCopper, resting)
     local loc = L.Clean(location)
-    if loc == "" then loc = "Gasthaus" end
-    local destLabel = dest and dest.label or "Sturmwind"
-    local priceStr = (tonumber(bountyCopper) or 0) > 0 and L.FormatMoney(bountyCopper, false) or "Trinkgeld"
-    local restTag = resting and "Gasthaus" or "unterwegs - gehe sofort ins Inn"
-    local msg = string.format("[PortalTaxi] Hi! Stehe in %s (%s) und suche Portal nach %s fuer %s. Bist du frei fuer Rolle?", loc, restTag, destLabel, priceStr)
+    if loc == "" then loc = PT:T("CHAT_REST_YES") end
+    local destLabel = PT.GetDestLabel and PT:GetDestLabel(dest) or (dest and dest.label or "Stormwind")
+    local priceStr = (tonumber(bountyCopper) or 0) > 0 and L.FormatMoney(bountyCopper, false) or PT:T("NEGOTIABLE")
+    local restTag = resting and PT:T("CHAT_REST_YES") or PT:T("CHAT_REST_WALK")
+    local msg = string.format(PT:T("CHAT_MAGE_REQUEST"), loc, restTag, destLabel, priceStr)
     if #msg > 255 then
         msg = string.sub(msg, 1, 255)
     end
@@ -358,26 +391,35 @@ function L.ParseChatMageAd(text, sender, channelLabel)
     sender = L.Clean(sender)
     if text == "" or sender == "" then return nil end
 
-    local lo = string.lower(text)
-    if lo:find("wtb ", 1, true) or lo:find("suche ", 1, true) or lo:find("need port", 1, true) then
+    local lo = L.LowerUTF8(text)
+    if lo:find("wtb ", 1, true) or lo:find("suche ", 1, true) or lo:find("need port", 1, true)
+        or lo:find("busco port", 1, true) or lo:find("cerco port", 1, true) or lo:find("cherche port", 1, true)
+        or lo:find("куплю порт", 1, true) or lo:find("нужен порт", 1, true) then
         return nil
     end
 
     local isPTAd = lo:find("[portaltaxi]", 1, true) and (
-        lo:find("magier", 1, true)
-        or lo:find("mage-taxi", 1, true)
-        or lo:find("im dienst", 1, true)
-        or lo:find("rolle des schwellen", 1, true)
+        lo:find("magier", 1, true) or lo:find("mage", 1, true) or lo:find("mago", 1, true) or lo:find("маг", 1, true)
+        or lo:find("im dienst", 1, true) or lo:find("on duty", 1, true) or lo:find("en servicio", 1, true)
+        or lo:find("de plantao", 1, true) or lo:find("en service", 1, true) or lo:find("in servizio", 1, true)
+        or lo:find("на смене", 1, true) or lo:find("schwellen", 1, true) or lo:find("liminal", 1, true)
     )
-    local isGenericMageAd = lo:find("wts ", 1, true) and lo:find("port", 1, true)
-        or lo:find("biete port", 1, true)
-        or lo:find("verkaufe port", 1, true)
-        or lo:find("selling port", 1, true)
-        or lo:find("mage taxi service", 1, true)
+    local isGenericMageAd = (lo:find("wts ", 1, true) and (lo:find("port", 1, true) or lo:find("порт", 1, true)))
+        or lo:find("biete port", 1, true) or lo:find("verkaufe port", 1, true)
+        or lo:find("selling port", 1, true) or lo:find("mage taxi service", 1, true)
+        or lo:find("vendo port", 1, true) or lo:find("vend port", 1, true) or lo:find("продам порт", 1, true)
 
     if not isPTAd and not isGenericMageAd then return nil end
 
-    local loc = text:match("[Ii]m Dienst in ([^|%(]+)") or text:match("[Ii]n ([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)") or (channelLabel or "Handel")
+    local loc = text:match("[Ii]m Dienst in ([^|%(]+)")
+        or text:match("[Oo]n Duty at ([^|%(]+)")
+        or text:match("[Ee]n servicio en ([^|%(]+)")
+        or text:match("[Dd]e plantao em ([^|%(]+)")
+        or text:match("[Ee]n service a ([^|%(]+)")
+        or text:match("[Ii]n servizio a ([^|%(]+)")
+        or text:match("[Нн]а смене в ([^|%(]+)")
+        or text:match("[Ii]n ([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)")
+        or (channelLabel or "Trade")
     local minCopper = L.ParseMoney(lo) or 0
 
     return {
@@ -389,19 +431,40 @@ function L.ParseChatMageAd(text, sender, channelLabel)
         runes = nil,
         onDuty = true,
         source = isPTAd and "addon" or "chat",
-        channel = channelLabel or "Handel",
+        channel = channelLabel or "Trade",
         raw = text,
         seenAt = GetTime(),
     }
 end
 
--- Parst sowohl strukturierte [PortalTaxi]-Nachrichten als auch normale Trade/LFG-Anfragen
+local function isRestingTag(tag)
+    if not tag or tag == "" then return true end
+    local lo = L.LowerUTF8(tag)
+    return lo:find("gasthaus", 1, true) ~= nil
+        or lo:find("inn", 1, true) ~= nil
+        or lo:find("rest", 1, true) ~= nil
+        or lo:find("posada", 1, true) ~= nil
+        or lo:find("estalagem", 1, true) ~= nil
+        or lo:find("auberge", 1, true) ~= nil
+        or lo:find("locanda", 1, true) ~= nil
+        or lo:find("таверн", 1, true) ~= nil
+end
+
+local function matchAliasSafe(lo, alias)
+    -- UTF-8 non-ASCII or >=4 char names use safe plain match; short codes like "sw"/"if"/"og" enforce word boundaries
+    if alias:find("[\128-\255]") or #alias >= 4 then
+        return lo:find(alias, 1, true) ~= nil
+    end
+    return lo:match("%f[%a]" .. alias .. "%f[%A]") ~= nil
+end
+
+-- Parst sowohl strukturierte [PortalTaxi]-Nachrichten als auch normale Trade/LFG-Anfragen in 7 Sprachen
 function L.ParseChatBounty(text, sender, channelLabel)
     text = L.Clean(text)
     sender = L.Clean(sender)
     if text == "" or sender == "" then return nil end
 
-    -- 1) Strukturiertes Format: [PortalTaxi] Booty Bay (Gasthaus) -> Sturmwind | Bounty: 1g 50s | Inv fuer Rolle!
+    -- 1) Strukturiertes Format: [PortalTaxi] Booty Bay (Inn) -> Stormwind | Bounty: 1g 50s | ...
     local loc, restTag, destRaw, priceRaw = text:match("^%[PortalTaxi%]%s*(.-)%s*%(([^)]+)%)%s*%->%s*(.-)%s*|%s*Bounty:%s*([^|]+)")
     if not loc then
         loc, destRaw, priceRaw = text:match("^%[PortalTaxi%]%s*(.-)%s*%->%s*(.-)%s*|%s*Bounty:%s*([^|]+)")
@@ -414,7 +477,7 @@ function L.ParseChatBounty(text, sender, channelLabel)
                 id = sender .. ":" .. dest.code,
                 sender = sender,
                 location = L.Clean(loc),
-                resting = not restTag or restTag:lower():find("gasthaus", 1, true) ~= nil or restTag:lower():find("inn", 1, true) ~= nil or restTag:lower():find("rest", 1, true) ~= nil,
+                resting = isRestingTag(restTag),
                 dest = dest,
                 bountyCopper = copper,
                 source = "addon",
@@ -425,29 +488,35 @@ function L.ParseChatBounty(text, sender, channelLabel)
         end
     end
 
-    -- 2) Hybrid-Scanner fuer normale Spieler im /2 Handelschat / Allgemein / LFG
-    local lo = string.lower(text)
-    -- Ignoriere Verkaufs-Spam und Magier-Dienstmeldungen
+    -- 2) Hybrid-Scanner fuer normale Spieler im /2 Handelschat / Allgemein / LFG (DE/EN/ES/PT/FR/IT/RU)
+    local lo = L.LowerUTF8(text)
     if lo:find("wts ", 1, true) or lo:find("biete port", 1, true) or lo:find("verkaufe port", 1, true)
         or lo:find("selling port", 1, true) or lo:find("mage taxi service", 1, true)
+        or lo:find("vendo port", 1, true) or lo:find("vend port", 1, true) or lo:find("продам порт", 1, true)
         or lo:find("magier mit rolle", 1, true) or lo:find("mage-taxi", 1, true)
-        or lo:find("magier im dienst", 1, true) or lo:find("im dienst in", 1, true) then
+        or lo:find("magier im dienst", 1, true) or lo:find("im dienst in", 1, true)
+        or lo:find("mage on duty", 1, true) or lo:find("mago en servicio", 1, true)
+        or lo:find("mago de plantao", 1, true) or lo:find("mage en service", 1, true)
+        or lo:find("mago in servizio", 1, true) or lo:find("маг на смене", 1, true) then
         return nil
     end
 
-    local wantsPortal = lo:find("portal", 1, true) or lo:find("wtb port", 1, true) or lo:find("need port", 1, true)
+    local wantsPortal = lo:find("portal", 1, true) or lo:find("portail", 1, true) or lo:find("portale", 1, true) or lo:find("портал", 1, true)
+        or lo:find("wtb port", 1, true) or lo:find("need port", 1, true)
         or lo:find("lf mage", 1, true) or lo:find("suche mage", 1, true) or lo:find("suche magier", 1, true)
-        or lo:find("schwellen", 1, true) or lo:find("liminal", 1, true)
-        or (lo:find("port ", 1, true) and (lo:find("nach ", 1, true) or lo:find("to ", 1, true) or lo:find("bitte", 1, true) or lo:find("pls", 1, true)))
+        or lo:find("busco port", 1, true) or lo:find("necesito port", 1, true)
+        or lo:find("compro port", 1, true) or lo:find("preciso port", 1, true)
+        or lo:find("cherche port", 1, true) or lo:find("besoin port", 1, true)
+        or lo:find("cerco port", 1, true) or lo:find("куплю порт", 1, true) or lo:find("нужен порт", 1, true) or lo:find("ищу мага", 1, true)
+        or lo:find("schwellen", 1, true) or lo:find("liminal", 1, true) or lo:find("погранич", 1, true)
+        or (lo:find("port ", 1, true) and (lo:find("nach ", 1, true) or lo:find("to ", 1, true) or lo:find("para ", 1, true) or lo:find("a ", 1, true) or lo:find("bitte", 1, true) or lo:find("pls", 1, true)))
 
     if not wantsPortal then return nil end
 
-    -- Finde gewuenschte Zielstadt im Text
     local matchedDest = nil
     for _, d in ipairs(PT.DESTINATIONS) do
         for _, alias in ipairs(d.aliases) do
-            -- Wortgrenze prüfen damit "sw" nicht in "schwert" oder "if" nicht in "griff" matcht
-            if lo:match("%f[%a]" .. alias .. "%f[%A]") then
+            if matchAliasSafe(lo, alias) then
                 matchedDest = d
                 break
             end
@@ -457,16 +526,22 @@ function L.ParseChatBounty(text, sender, channelLabel)
     if not matchedDest then return nil end
 
     local copper = L.ParseMoney(lo) or 0
-    -- Versuche Ort grob zu erkennen falls uebliche WoW-Orte genannt sind
-    local guessedLoc = "Chat (" .. (channelLabel or "Allgemein") .. ")"
-    local fromSpot = text:match("[Vv]on%s+([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)") or text:match("[Ff]rom%s+([A-Z%w%-']+%s?[A-Z%w%-']*)")
+    local guessedLoc = "Chat (" .. (channelLabel or "General") .. ")"
+    local fromSpot = text:match("[Vv]on%s+([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)")
+        or text:match("[Ff]rom%s+([A-Z%w%-']+%s?[A-Z%w%-']*)")
+        or text:match("[Dd]esde%s+([A-ZÁÉÍÓÚÑ%w%-']+%s?[A-ZÁÉÍÓÚÑ%w%-']*)")
         or text:match("[Ii]n%s+([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)")
     if fromSpot and #fromSpot >= 3 and #fromSpot <= 30 then
         guessedLoc = L.Clean(fromSpot)
     end
 
-    local explicitlyResting = (lo:find("gasthaus", 1, true) or lo:find("inn", 1, true)
-        or lo:find("ruhebereich", 1, true) or lo:find("resting", 1, true)) ~= nil
+    local explicitlyResting = isRestingTag(lo) and (
+        lo:find("gasthaus", 1, true) ~= nil or lo:find("inn", 1, true) ~= nil
+        or lo:find("ruhebereich", 1, true) ~= nil or lo:find("resting", 1, true) ~= nil
+        or lo:find("posada", 1, true) ~= nil or lo:find("estalagem", 1, true) ~= nil
+        or lo:find("auberge", 1, true) ~= nil or lo:find("locanda", 1, true) ~= nil
+        or lo:find("таверн", 1, true) ~= nil
+    )
 
     return {
         id = sender .. ":" .. matchedDest.code,

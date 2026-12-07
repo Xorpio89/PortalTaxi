@@ -2,11 +2,12 @@
 ## Title: PortalTaxi
 ## Notes: Mage Portal Bounties, On-Duty Roster & Scroll of Liminal Passage Taxi Service for WoW Forever. /pt
 ## Author: Xorpio89 (Oliver)
-## Version: 1.1.0
+## Version: 1.2.0
 ## IconTexture: Interface\AddOns\PortalTaxi\Media\logo
 ## OptionalDeps: Auctionator
 ## SavedVariables: PortalTaxiDB
 
+Locales.lua
 Logic.lua
 Core.lua
 UI.lua

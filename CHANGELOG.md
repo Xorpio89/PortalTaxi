@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.0 (2026-12-07)
+
+### Added
+- **7-Language UI & Chat Support (`EN / DE / ES / PT / FR / IT / RU`):**
+  - Added [Locales.lua](PortalTaxi/Locales.lua) with complete translations for **English (`enUS`/`enGB`)**, **German (`deDE`)**, **Spanish (`esES`/`esMX`)**, **Portuguese (`ptBR`)**, **French (`frFR`)**, **Italian (`itIT`)**, and **Russian (`ruRU`)**.
+  - Automatic client locale detection via `GetLocale()`, plus a live **`Lang:`** switcher button in the header (and `/pt lang` slash command) that updates all tabs, buttons, destination names, status bars, and trade bar text instantly without `/reload`.
+- **UTF-8 Multilingual Chat & City Parser:**
+  - Added `L.LowerUTF8` in `Logic.lua` and UTF-8-safe alias matching so Mages catch portal requests in English, German, Spanish, Portuguese, French, Italian, and Russian simultaneously (including localized city names like *Ventormenta, Ventobravo, Hurlevent, Roccavento, Штормград*, localized currency tokens `g/г/oro/ouro`, and localized inn tags).
+
 ## v1.1.0 (2026-12-07)
 
 ### Added

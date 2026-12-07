@@ -57,14 +57,14 @@ function PT:InitMinimap()
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText("PortalTaxi")
-            GameTooltip:AddLine("Linksklick: Fenster oeffnen/schliessen", 0.9, 0.9, 1)
-            GameTooltip:AddLine("Rechtsklick: Zwischen Kunde / Magier-Board wechseln", 0.9, 0.9, 1)
-            GameTooltip:AddLine("Offene Bounties: " .. #PT.state.bounties, 0.96, 0.77, 0.42)
-            GameTooltip:AddLine("Magier im Dienst: " .. #(PT.state.mages or {}), 0.45, 0.86, 0.67)
+            GameTooltip:AddLine(PT:T("MINI_CLICK"), 0.9, 0.9, 1)
+            GameTooltip:AddLine(PT:T("MINI_RCLICK"), 0.9, 0.9, 1)
+            GameTooltip:AddLine(PT:T("MINI_BOUNTIES", #PT.state.bounties), 0.96, 0.77, 0.42)
+            GameTooltip:AddLine(PT:T("MINI_MAGES", #(PT.state.mages or {})), 0.45, 0.86, 0.67)
             if PT:IsMage() and PT.db and PT.db.mage then
-                GameTooltip:AddLine("Dein Dienst-Status: " .. (PT.db.mage.onDuty and "IM DIENST ✓" or "Offline"), 0.85, 0.85, 0.95)
+                GameTooltip:AddLine(PT:T("MINI_DUTY", PT:T(PT.db.mage.onDuty and "MINI_DUTY_ON" or "MINI_DUTY_OFF")), 0.85, 0.85, 0.95)
             end
-            GameTooltip:AddLine("Ziehen: Button um die Minimap bewegen", 0.7, 0.7, 0.8)
+            GameTooltip:AddLine(PT:T("MINI_DRAG"), 0.7, 0.7, 0.8)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -102,5 +102,5 @@ function PT:ToggleMinimap()
     if not self.minimapButton then return end
     self.db.minimap.hide = not self.db.minimap.hide
     self.minimapButton:SetShown(not self.db.minimap.hide)
-    self:Print(self.db.minimap.hide and "Minimap-Button ausgeblendet (/pt minimap zum Einblenden)." or "Minimap-Button eingeblendet.")
+    self:Print(self:T(self.db.minimap.hide and "MINI_HIDDEN" or "MINI_SHOWN"))
 end
