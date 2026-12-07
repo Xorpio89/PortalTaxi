@@ -5,7 +5,10 @@ PT.state = {
     bounties = {},      -- Liste aktiver Bounties (absteigend nach Zeitpunkt/Bounty)
     bountyById = {},
     selectedId = nil,
-    activeOrder = nil,  -- Eigene Kunden-Bestellung: { dest, bountyCopper, location, postedAt }
+    mages = {},         -- Liste aktiver "Magier im Dienst"
+    mageById = {},
+    lastDutyBroadcast = 0,
+    activeOrder = nil,  -- Eigene Kunden-Bestellung: { dest, bountyCopper, location, postedAt, assignedMage, mageStatus, mageLocation }
     activeJob = nil,    -- Angenommener Magier-Auftrag: { bounty, step, inParty, scrolled, paid, portalCast, startedAt }
     trade = {
         open = false,
@@ -132,7 +135,8 @@ function PT:PostCustomerOrder(useTradeChannel)
         return self:Notify("Bitte erst einen gueltigen Bounty-Betrag waehlen (> 0).")
     end
     local resting = not not L.Public(IsResting and IsResting())
-    local loc = self:GetCurrentLocationText()
+    local customLoc = self.ui and self.ui.custLocCustom and (L.Clean(self.ui.custLocCustom:GetText()):gsub("[%(%)]", "")) or ""
+    local loc = (customLoc ~= "" and customLoc) or self:GetCurrentLocationText()
     local body = L.BuildOrderMessage(loc, dest, bountyCopper, resting)
 
     local prefix = ""
@@ -168,9 +172,11 @@ end
 function PT:PostMageAd()
     local tid = self:GetTradeChannelNumber()
     local minPrice = L.FormatMoney(self.db.mage.adCopper or 15000, false)
+    local loc = self:GetCurrentLocationText()
     local msg = string.format(
-        "/%d [PortalTaxi] Magier mit Rolle des Schwellenuebergangs bereit! Bist du in einem Gasthaus in der Pampa? Port + Portal nach SW/IF/Darnassus ab %s – whisper oder /join PortalTaxi!",
+        "/%d [PortalTaxi] Magier im Dienst in %s (Rolle des Schwellenuebergangs bereit)! Port ins Gasthaus + Portal ab %s – /pt oder whisper!",
         tid,
+        loc,
         minPrice
     )
     if #msg > 255 then
@@ -247,12 +253,199 @@ function PT:SelectBounty(bountyId)
     if self.RefreshUI then self:RefreshUI() end
 end
 
+function PT:DismissBounty(bountyId)
+    if not bountyId then return end
+    for idx, item in ipairs(self.state.bounties) do
+        if item.id == bountyId then
+            table.remove(self.state.bounties, idx)
+            self.state.bountyById[item.id] = nil
+            break
+        end
+    end
+    if self.state.selectedId == bountyId then
+        self.state.selectedId = self.state.bounties[1] and self.state.bounties[1].id or nil
+        if self.state.selectedId then
+            self:SelectBounty(self.state.selectedId)
+        else
+            self.state.activeJob = nil
+        end
+    end
+    if self.RefreshUI then self:RefreshUI() end
+end
+
+function PT:CycleMageSort()
+    local cur = self.db and self.db.mage and self.db.mage.sortMode or "TIME"
+    if cur == "TIME" then
+        self.db.mage.sortMode = "PRICE"
+    elseif cur == "PRICE" then
+        self.db.mage.sortMode = "REST"
+    else
+        self.db.mage.sortMode = "TIME"
+    end
+    if self.RefreshUI then self:RefreshUI() end
+end
+
 function PT:ClearBounties()
     self.state.bounties = {}
     self.state.bountyById = {}
     self.state.selectedId = nil
     self.state.activeJob = nil
-    self:Notify("Bounty-Liste geleert.")
+    self.state.mages = {}
+    self.state.mageById = {}
+    self:Notify("Bounty- & Magier-Liste geleert.")
+end
+
+function PT:AddOrUpdateMage(entry)
+    if not entry or not entry.id then return end
+    local existing = self.state.mageById[entry.id]
+    if existing then
+        existing.sender = entry.sender or existing.sender
+        existing.location = entry.location or existing.location
+        if entry.minCopper and entry.minCopper > 0 then existing.minCopper = entry.minCopper end
+        if entry.scrolls ~= nil then existing.scrolls = entry.scrolls end
+        if entry.runes ~= nil then existing.runes = entry.runes end
+        existing.source = entry.source or existing.source
+        existing.channel = entry.channel or existing.channel
+        existing.isSelf = entry.isSelf or existing.isSelf
+        existing.onDuty = true
+        existing.seenAt = entry.seenAt or GetTime()
+    else
+        self.state.mageById[entry.id] = entry
+        table.insert(self.state.mages, 1, entry)
+    end
+    self:PruneMages()
+    if self.RefreshUI then self:RefreshUI() end
+end
+
+function PT:RemoveMage(mageId)
+    if not mageId or not self.state.mageById[mageId] then return end
+    self.state.mageById[mageId] = nil
+    for idx, m in ipairs(self.state.mages) do
+        if m.id == mageId then
+            table.remove(self.state.mages, idx)
+            break
+        end
+    end
+    if self.RefreshUI then self:RefreshUI() end
+end
+
+function PT:PruneMages()
+    local now = GetTime()
+    local kept = {}
+    local byId = {}
+    for _, m in ipairs(self.state.mages) do
+        local ttl = m.source == "demo" and PT.BOUNTY_TTL or PT.MAGE_TTL
+        if (now - (m.seenAt or 0)) <= ttl then
+            kept[#kept + 1] = m
+            byId[m.id] = m
+        end
+    end
+    self.state.mages = kept
+    self.state.mageById = byId
+end
+
+function PT:BroadcastMageDuty(forceOff)
+    if not self.db or not self:IsMage() then return end
+    local onDuty = (not forceOff) and (not not self.db.mage.onDuty)
+    local myName = L.Public(UnitName("player")) or "Ich"
+    local selfId = string.lower(L.ShortName(myName))
+
+    if onDuty then
+        local loc = self:GetCurrentLocationText()
+        local scrolls = L.GetItemCountSafe(PT.SCROLL_ITEM)
+        local runes = L.GetItemCountSafe(PT.RUNE_ITEM)
+        local minCopper = tonumber(self.db.mage.adCopper) or 15000
+        self:AddOrUpdateMage({
+            id = selfId,
+            sender = myName,
+            location = loc,
+            minCopper = minCopper,
+            scrolls = scrolls,
+            runes = runes,
+            source = "addon",
+            channel = "Im Dienst",
+            isSelf = true,
+            onDuty = true,
+            seenAt = GetTime(),
+        })
+    else
+        self:RemoveMage(selfId)
+    end
+
+    if L.ChatLocked() or not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
+    local payload = L.BuildDutyAddonMessage(
+        onDuty,
+        self:GetCurrentLocationText(),
+        self.db.mage.adCopper or 15000,
+        L.GetItemCountSafe(PT.SCROLL_ITEM),
+        L.GetItemCountSafe(PT.RUNE_ITEM),
+        self:GetPlayerFaction()
+    )
+    local cid = self:GetChannelNumber()
+    if cid then
+        pcall(C_ChatInfo.SendAddonMessage, PT.ADDON_PREFIX, payload, "CHANNEL", cid)
+    end
+    if IsInGuild and IsInGuild() then
+        pcall(C_ChatInfo.SendAddonMessage, PT.ADDON_PREFIX, payload, "GUILD")
+    end
+    self.state.lastDutyBroadcast = GetTime()
+end
+
+function PT:SetMageOnDuty(flag)
+    if not self.db then return end
+    if flag and not self:IsMage() then
+        return self:Notify("Nur Magier koennen den Dienst-Status aktivieren.")
+    end
+    self.db.mage.onDuty = not not flag
+    self:BroadcastMageDuty(not self.db.mage.onDuty)
+    self:Notify(self.db.mage.onDuty
+        and "Magier-Status: IM DIENST ✓ (fuer Kunden im Taxi-Tab sichtbar)."
+        or "Magier-Status: Feierabend / Offline.")
+end
+
+function PT:SendJobStatusWhisper(targetName, status, destCode)
+    if not targetName or targetName == "" or L.ChatLocked() then return end
+    if not C_ChatInfo or not C_ChatInfo.SendAddonMessage then return end
+    local target = L.ShortName(targetName)
+    if target == "" then return end
+    local payload = L.BuildJobAddonMessage(status, destCode, self:GetCurrentLocationText())
+    pcall(C_ChatInfo.SendAddonMessage, PT.ADDON_PREFIX, payload, "WHISPER", target)
+end
+
+function PT:RequestMageTaxi(mage)
+    if not mage or not mage.sender then return end
+    if InCombatLockdown() then return self:Notify("Im Kampf nicht moeglich.") end
+    if L.ChatLocked() then return self:Notify("Whisper ist momentan vom Client gesperrt.") end
+    local dest = PT.DEST_BY_CODE[self.db.customer.destCode] or PT.DESTINATIONS[1]
+    local bountyCopper = tonumber(self.db.customer.bountyCopper) or 15000
+    local resting = not not L.Public(IsResting and IsResting())
+    local customLoc = self.ui and self.ui.custLocCustom and (L.Clean(self.ui.custLocCustom:GetText()):gsub("[%(%)]", "")) or ""
+    local loc = (customLoc ~= "" and customLoc) or self:GetCurrentLocationText()
+    local msg = L.BuildMageRequestWhisper(loc, dest, bountyCopper, resting)
+
+    self.state.activeOrder = {
+        dest = dest,
+        bountyCopper = bountyCopper,
+        location = loc,
+        resting = resting,
+        postedAt = GetTime(),
+        assignedMage = mage.sender,
+    }
+    if self.RefreshUI then self:RefreshUI() end
+
+    if ChatFrameUtil and ChatFrameUtil.SendTellWithMessage then
+        C_Timer.After(0, function()
+            pcall(ChatFrameUtil.SendTellWithMessage, mage.sender, msg)
+        end)
+        self:Notify("Anfrage an Magier " .. mage.sender .. " geoeffnet — mit Enter absenden.")
+    elseif ChatFrame_SendTell then
+        C_Timer.After(0, function()
+            pcall(ChatFrame_SendTell, mage.sender)
+            local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
+            if open then pcall(open, msg, DEFAULT_CHAT_FRAME) end
+        end)
+        self:Notify("Anfrage an Magier " .. mage.sender .. " geoeffnet — mit Enter absenden.")
+    end
 end
 
 function PT:InjectDemoBounties()
@@ -297,8 +490,32 @@ function PT:InjectDemoBounties()
         raw = "wtb port nach " .. d3.label .. " zahle 2g 50s bin in Gadgetzan",
         seenAt = now - 142,
     })
+    self:AddOrUpdateMage({
+        id = "demo:lyra",
+        sender = "Archmage Lyra",
+        location = "Sturmwind - Magierviertel",
+        minCopper = 15000,
+        scrolls = 8,
+        runes = 14,
+        source = "demo",
+        channel = "Im Dienst",
+        onDuty = true,
+        seenAt = now - 12,
+    })
+    self:AddOrUpdateMage({
+        id = "demo:torin",
+        sender = "Magister Torin",
+        location = "Eisenschmiede - Mystikerviertel",
+        minCopper = 20000,
+        scrolls = 4,
+        runes = 9,
+        source = "demo",
+        channel = "Im Dienst",
+        onDuty = true,
+        seenAt = now - 40,
+    })
     self:SelectBounty("Demojaeger:1")
-    self:Notify("3 Test-Bounties geladen. Du kannst alle Buttons durchklicken.")
+    self:Notify("3 Test-Bounties & 2 Test-Magier geladen. Du kannst alle Tabs durchklicken.")
 end
 
 function PT:IsPlayerInGroup(fullName)
@@ -335,7 +552,11 @@ function PT:InviteSelectedCustomer()
     if type(inv) == "function" then
         pcall(inv, b.sender)
         self.state.activeJob.invited = true
+        self:SendJobStatusWhisper(b.sender, "ACCEPTED", b.dest.code)
         self:Notify("Einladung an " .. b.sender .. " gesendet. Sobald er annimmt: Rolle nutzen!")
+        if self.db.mage.autoWhisper then
+            self:WhisperSelectedCustomer()
+        end
     else
         self:Notify("InviteUnit nicht verfuegbar. Lade " .. b.sender .. " manuell ein.")
     end
@@ -348,7 +569,8 @@ function PT:WhisperSelectedCustomer()
     if L.ChatLocked() then return self:Notify("Whisper ist momentan vom Client gesperrt.") end
     local priceStr = b.bountyCopper > 0 and L.FormatMoney(b.bountyCopper) or "abgemachtem Preis"
     local msg = string.format(
-        "Hi! Uebernehme dein Portal nach %s (%s). Bist du im Gasthaus fuer Rolle des Schwellenuebergangs? Lade dich gleich ein!",
+        "Hi! Bin mit PortalTaxi unterwegs zu dir (%s) fuer Portal nach %s (%s). Bitte im Gasthaus bleiben – Einladung ist raus!",
+        b.location or "Gasthaus",
         b.dest.label,
         priceStr
     )
@@ -444,6 +666,17 @@ function PT:OnChatMessage(event, text, author, _, channelString, _, _, _, channe
     elseif event == "CHAT_MSG_GUILD" then chanLabel = "Gilde"
     elseif event == "CHAT_MSG_WHISPER" then chanLabel = "Whisper" end
 
+    -- 1) Magier-Anzeigen erkennen ("Magier im Dienst" Roster fuer Kunden)
+    local mageAd = L.ParseChatMageAd(text, author, chanLabel)
+    if mageAd then
+        if string.lower(chanLabel):find("portaltaxi", 1, true) then
+            mageAd.source = "addon"
+        end
+        self:AddOrUpdateMage(mageAd)
+        return
+    end
+
+    -- 2) Kunden-Bounties parsen
     local bounty = L.ParseChatBounty(text, author, chanLabel)
     if not bounty then return end
 
@@ -455,6 +688,49 @@ function PT:OnChatMessage(event, text, author, _, channelString, _, _, _, channe
 
     if self:IsMage() and self.db.mage.soundAlert and bounty.source == "addon" and PlaySound then
         pcall(PlaySound, 8959) -- dezentes RaidWarning/Ping-Feedback falls an
+    end
+end
+
+function PT:OnAddonMessage(prefix, rawMsg, distribution, sender)
+    prefix = L.Public(prefix)
+    if prefix ~= PT.ADDON_PREFIX then return end
+    sender = L.Clean(sender)
+    local myName = L.Public(UnitName("player"))
+    if myName and string.lower(L.ShortName(sender)) == string.lower(L.ShortName(myName)) then
+        return
+    end
+    local parsed = L.ParseAddonMessage(rawMsg, sender, distribution)
+    if not parsed then return end
+
+    if parsed.kind == "DUTY" then
+        local myFaction = self:GetPlayerFaction()
+        if parsed.faction and myFaction and parsed.faction ~= myFaction then
+            return
+        end
+        local id = string.lower(L.ShortName(sender))
+        if parsed.onDuty then
+            parsed.id = id
+            parsed.source = "addon"
+            parsed.channel = "Im Dienst"
+            self:AddOrUpdateMage(parsed)
+        else
+            self:RemoveMage(id)
+        end
+    elseif parsed.kind == "JOB" then
+        if self.state.activeOrder then
+            self.state.activeOrder.assignedMage = sender
+            self.state.activeOrder.mageStatus = parsed.status
+            self.state.activeOrder.mageLocation = parsed.location
+            self.state.activeOrder.updatedAt = GetTime()
+        end
+        if parsed.status == "ACCEPTED" then
+            self:Notify("Magier " .. sender .. " hat deinen Auftrag uebernommen und ist unterwegs!")
+            if self.db.mage.soundAlert and PlaySound then pcall(PlaySound, 8959) end
+        elseif parsed.status == "PORTING" then
+            self:Notify("Magier " .. sender .. " portet jetzt mit Rolle des Schwellenuebergangs zu dir!")
+        elseif parsed.status == "DONE" then
+            self:Notify("Portal durch " .. sender .. " gestellt — gute Reise!")
+        end
     end
 end
 
@@ -471,8 +747,15 @@ function PT:Init()
 
     self.db.mage = type(self.db.mage) == "table" and self.db.mage or {}
     if not self.db.mage.filter then self.db.mage.filter = "ALL" end
+    if not self.db.mage.sortMode then self.db.mage.sortMode = "TIME" end
     if type(self.db.mage.adCopper) ~= "number" then self.db.mage.adCopper = 15000 end
     if self.db.mage.soundAlert == nil then self.db.mage.soundAlert = true end
+    if self.db.mage.onDuty == nil then self.db.mage.onDuty = false end
+    if self.db.mage.autoWhisper == nil then self.db.mage.autoWhisper = false end
+
+    if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
+        pcall(C_ChatInfo.RegisterAddonMessagePrefix, PT.ADDON_PREFIX)
+    end
 
     self.db.stats = type(self.db.stats) == "table" and self.db.stats or {}
     self.db.stats.trips = tonumber(self.db.stats.trips) or 0
@@ -494,17 +777,41 @@ function PT:Init()
 
     -- Erst joinen wenn Allgemein (/1) schon verbunden ist, damit PortalTaxi nie Slot 1 belegt
     local function tryDelayedJoin(attempt)
-        if PT:GetChannelNumber() then return end
+        if PT:GetChannelNumber() then
+            if PT:IsMage() and PT.db.mage.onDuty then
+                PT:BroadcastMageDuty()
+            end
+            return
+        end
         local ch1 = GetChannelName and L.Public(GetChannelName(1))
         if (type(ch1) == "number" and ch1 > 0) or attempt >= 3 then
             PT:JoinTaxiChannel()
+            C_Timer.After(2.0, function()
+                if PT:IsMage() and PT.db.mage.onDuty then
+                    PT:BroadcastMageDuty()
+                end
+            end)
         else
             C_Timer.After(3.0, function() tryDelayedJoin(attempt + 1) end)
         end
     end
     C_Timer.After(4.0, function() tryDelayedJoin(1) end)
 
-    self:Print("Bereit! /pt zum Oeffnen (" .. (self:IsMage() and "Magier Bounty-Board" or "Kunden-Taxi") .. ").")
+    if C_Timer and C_Timer.NewTicker then
+        C_Timer.NewTicker(15, function()
+            if not PT.db then return end
+            PT:PruneBounties()
+            PT:PruneMages()
+            if PT:IsMage() and PT.db.mage.onDuty and (GetTime() - (PT.state.lastDutyBroadcast or 0)) >= 55 then
+                PT:BroadcastMageDuty()
+            end
+            if PT.ui and PT.ui:IsShown() and PT.RefreshUI then
+                PT:RefreshUI()
+            end
+        end)
+    end
+
+    self:Print("Bereit! v" .. PT.VERSION .. " · /pt zum Oeffnen (" .. (self:IsMage() and "Magier Bounty-Board" or "Kunden-Taxi") .. ").")
 end
 
 local ev = CreateFrame("Frame")
@@ -524,6 +831,7 @@ for _, eventName in ipairs({
     "CHAT_MSG_YELL",
     "CHAT_MSG_GUILD",
     "CHAT_MSG_WHISPER",
+    "CHAT_MSG_ADDON",
     "TRADE_SHOW",
     "TRADE_MONEY_CHANGED",
     "TRADE_ACCEPT_UPDATE",
@@ -545,6 +853,8 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, a
     if event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_SAY" or event == "CHAT_MSG_YELL"
         or event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_WHISPER" then
         PT:OnChatMessage(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9)
+    elseif event == "CHAT_MSG_ADDON" then
+        PT:OnAddonMessage(arg1, arg2, arg3, arg4)
     elseif event == "GROUP_ROSTER_UPDATE" then
         PT:SyncJobProgress()
         if PT.RefreshUI then PT:RefreshUI() end
@@ -586,9 +896,11 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3, arg4, arg5, arg6, a
             local spellName = spellID and L.GetSpellNameSafe(spellID) or ""
             if spellID == job.bounty.dest.spellID then
                 job.portalCast = true
+                PT:SendJobStatusWhisper(job.bounty.sender, "DONE", job.bounty.dest.code)
                 PT:CompleteActiveJob(job.paidCopper or job.bounty.bountyCopper)
             elseif spellName ~= "" and (spellName:lower():find("schwellen", 1, true) or spellName:lower():find("liminal", 1, true)) then
                 job.scrolled = true
+                PT:SendJobStatusWhisper(job.bounty.sender, "PORTING", job.bounty.dest.code)
                 PT:SyncJobProgress()
                 PT:Notify("Zum Kunden geportet! Jetzt Bounty handeln & Portal stellen.")
             end
@@ -618,6 +930,12 @@ SlashCmdList.PORTALTAXI = function(raw)
         PT:Notify("Versuche Channel #" .. PT.CHANNEL_NAME .. " beizutreten...")
     elseif raw == "clear" then
         PT:ClearBounties()
+    elseif raw == "duty" then
+        if PT.db and PT.db.mage then
+            PT:SetMageOnDuty(not PT.db.mage.onDuty)
+        end
+    elseif raw == "help" then
+        PT:Print("Befehle: /pt | /pt duty (Im Dienst AN/AUS) | /pt demo | /pt join | /pt clear | /pt minimap")
     else
         if PT.Toggle then PT:Toggle() end
     end

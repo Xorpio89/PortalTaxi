@@ -7,13 +7,17 @@
 **Turn *Scroll of Liminal Passage* (`213548`) into an on-demand Uber service for Azeroth.**  
 Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a gold bounty for a capital portal — Mages see live bounties on a dark-theme Bounty Board, teleport straight to the customer's inn with 1 click, verify payment in the trade bar, and drop the portal.
 
-![Client](https://img.shields.io/badge/WoW_Forever-1.60.1-7c3aed) ![Version](https://img.shields.io/badge/version-1.0.0--beta-gold) ![License](https://img.shields.io/badge/license-MIT-green)
+![Client](https://img.shields.io/badge/WoW_Forever-1.60.1-7c3aed) ![Version](https://img.shields.io/badge/version-1.1.0-gold) ![CurseForge](https://img.shields.io/badge/CurseForge-Approved-f16436) ![License](https://img.shields.io/badge/license-MIT-green)
+
+**CurseForge:** [PortalTaxi (WoW Forever)](https://www.curseforge.com/wow/addons/portaltaxi-forever)
 
 ---
 
 ## Features
 
 ### For Travelers (Non-Mages & Alts)
+- **Live On-Duty Mage Roster (`Magier im Dienst`):** See active Mages currently on duty (from `#PortalTaxi` addon beacons or `/2` Trade ads) with their current zone, minimum fee, and reagent status (`Rolle ✓`), and whisper them directly with **1 click (`Anfragen`)**.
+- **Live Driver Feedback:** When a PortalTaxi Mage accepts your invite or casts *Scroll of Liminal Passage*, your order box updates automatically (`hat uebernommen` -> `portet jetzt zu dir` -> `Portal gestellt`).
 - **Automatic Resting Check (`IsResting`):** Warns immediately if you are not resting inside an inn (required by *Scroll of Liminal Passage*).
 - **Capital Selection:** Stormwind, Ironforge, Darnassus (and Orgrimmar, Undercity, Thunder Bluff for Horde, plus extra portals if known).
 - **Custom Gold Bounty:** Quick presets (`50s` – `5g`) or custom gold/silver input, showing estimated Mage material costs (`Scroll + Rune of Portals`) via **Auctionator** if installed.
@@ -21,19 +25,21 @@ Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a
 - **1-Click Trade Fill:** When the Mage opens the trade window, click **`Einlegen`** on the attached trade bar to fill your exact agreed gold bounty.
 
 ### For Mages (`Bounty-Board`)
-- **Hybrid Listener:** Captures structured `#PortalTaxi` requests **and** normal `/2 Trade` / `/1 General` / `/say` / `/yell` portal requests from players who don't have the addon yet.
+- **`Im Dienst` (On-Duty) Mode:** Toggle `/pt duty` or **`Im Dienst: AN/AUS`** in the cockpit to broadcast your availability, zone, reagent counts, and minimum fee live to travelers.
+- **Hybrid Listener & Inn Badges:** Captures structured `#PortalTaxi` requests **and** normal `/2 Trade` / `/1 General` / `/say` / `/yell` portal requests from players without the addon, showing clear `[Inn ✓]` / `[Inn?]` / `[Kein Inn!]` indicators.
+- **Sorting, Sound & Quick Dismiss:** Sort bounties by **Neueste**, **Gold**, or **Gasthaus**, toggle sound alerts (`Ton: AN/AUS`) and optional **`Auto-Whisper nach Invite`**, or **Right-Click** any bounty row to dismiss it.
 - **Live Net Profit:** Shows offered bounty and estimated net profit after Scroll (`213548`) + Rune (`17032`) prices.
 - **4-Step Cockpit & 1-Click Actions:**
-  1. **Invite & Whisper** (supports WoW Forever `"First Surname"` names with spaces)
+  1. **Invite & Whisper** (supports WoW Forever `"First Surname"` names with spaces + automatic live status ping)
   2. **`Rolle nutzen`** (`SecureActionButtonTemplate` — `/targetexact <Customer>` + `/use item:213548`)
   3. **Trade Verification Bar** (highlights green when offered gold matches bounty, red if lower)
   4. **`Portal: <City>`** (1-click portal cast) + automatic trip & gold history tracking.
 
 ---
 
-## Installation (Beta)
+## Installation
 
-1. Download the latest **`PortalTaxi-v1.0.0-beta.zip`** from [Releases](../../releases/latest).
+1. Install via **[CurseForge](https://www.curseforge.com/wow/addons/portaltaxi-forever)** or download the latest **`PortalTaxi-v1.1.0.zip`** from [Releases](../../releases/latest).
 2. Extract so the folder path is:
    ```text
    World of Warcraft/_forever_/Interface/AddOns/PortalTaxi/PortalTaxi.toc
@@ -45,10 +51,12 @@ Travelers resting at any remote inn (Everlook, Gadgetzan, Booty Bay, etc.) set a
 ## Slash Commands
 
 - `/pt` or `/portaltaxi` — Toggle the main window
-- `/pt demo` — Load 3 sample bounties to preview & test the Mage Bounty Board solo
+- `/pt duty` — Toggle Mage **Im Dienst (On Duty)** availability status
+- `/pt demo` — Load sample bounties & on-duty mages to test both tabs solo
 - `/pt join` — Join the `#PortalTaxi` cross-layer channel
-- `/pt clear` — Clear current open bounties
+- `/pt clear` — Clear current open bounties and mage roster
 - `/pt minimap` — Show/hide the minimap button
+- `/pt help` — Print available slash commands
 
 ---
 

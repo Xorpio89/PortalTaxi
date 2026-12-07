@@ -78,8 +78,10 @@ local function styleButton(b, text, texture, primary)
         self:SetBackdropColor(0.22, 0.19, 0.34, 1)
     end)
     b:SetScript("OnLeave", function(self)
-        self:SetBackdropBorderColor(unpack(self.activeTab and C.accent or (self.primary and C.accent or C.edge)))
-        if self.activeTab then
+        self:SetBackdropBorderColor(unpack(self.customEdge or (self.activeTab and C.accent or (self.primary and C.accent or C.edge))))
+        if self.customBg then
+            self:SetBackdropColor(unpack(self.customBg))
+        elseif self.activeTab then
             self:SetBackdropColor(0.24, 0.18, 0.42, 1)
         elseif self.primary then
             self:SetBackdropColor(0.28, 0.20, 0.48, 1)
@@ -165,7 +167,7 @@ function PT:BuildUI()
 
     -- Header
     makeIcon(f, I.logo, 22, 18, 42)
-    makeLabel(f, "PORTAL TAXI", 76, 20, 220, "GameFontNormalLarge", C.text)
+    makeLabel(f, "PORTAL TAXI  v" .. PT.VERSION, 76, 20, 260, "GameFontNormalLarge", C.text)
     makeLabel(f, "Rolle des Schwellenuebergangs  ·  Bounty & Mage-Service", 76, 44, 340, "GameFontHighlightSmall", C.muted)
 
     -- Tabs im Header
@@ -255,14 +257,14 @@ function PT:BuildUI()
     destContainer:SetSize(434, 290)
     f.destContainer = destContainer
 
-    -- Rechte Spalte: Bounty & Absenden
+    -- Rechte Spalte: Bounty, Absenden & Aktive Magier im Dienst
     makeLabel(pCust, "3   BOUNTY (FESTPREIS) FESTLEGEN", 460, 0, 436, "GameFontNormal", C.accent)
     local priceBox = CreateFrame("Frame", nil, pCust, "BackdropTemplate")
     priceBox:SetPoint("TOPLEFT", 460, -24)
-    priceBox:SetSize(436, 150)
+    priceBox:SetSize(436, 128)
     backdrop(priceBox, C.panel)
 
-    makeLabel(priceBox, "Schnellwahl (inkl. Trinkgeld fuer Rolle + Rune):", 14, 12, 408, "GameFontHighlightSmall", C.muted)
+    makeLabel(priceBox, "Schnellwahl (inkl. Trinkgeld fuer Rolle + Rune):", 14, 10, 408, "GameFontHighlightSmall", C.muted)
     local presets = {
         { label = "50s",    copper = 5000 },
         { label = "1g",     copper = 10000 },
@@ -274,7 +276,7 @@ function PT:BuildUI()
     f.presetBtns = {}
     for idx, pr in ipairs(presets) do
         local bx = 14 + (idx - 1) * 69
-        local pb = makeButton(priceBox, pr.label, bx, 34, 63, 28, function()
+        local pb = makeButton(priceBox, pr.label, bx, 30, 63, 26, function()
             PT.db.customer.bountyCopper = pr.copper
             PT:SyncBountyInputs()
             PT:RefreshUI()
@@ -283,12 +285,12 @@ function PT:BuildUI()
         f.presetBtns[#f.presetBtns + 1] = pb
     end
 
-    makeLabel(priceBox, "Eigener Betrag:", 14, 78, 110, "GameFontHighlightSmall", C.text)
-    f.goldEdit = makeEdit(priceBox, 124, 72, 64, 26, "0", true)
-    makeLabel(priceBox, "Gold", 194, 78, 40, "GameFontHighlightSmall", C.gold)
-    f.silverEdit = makeEdit(priceBox, 240, 72, 64, 26, "0", true)
-    makeLabel(priceBox, "Silber", 310, 78, 50, "GameFontHighlightSmall", C.muted)
-    makeButton(priceBox, "Setzen", 364, 72, 58, 26, function()
+    makeLabel(priceBox, "Eigener Betrag:", 14, 68, 110, "GameFontHighlightSmall", C.text)
+    f.goldEdit = makeEdit(priceBox, 124, 64, 64, 24, "0", true)
+    makeLabel(priceBox, "Gold", 194, 68, 40, "GameFontHighlightSmall", C.gold)
+    f.silverEdit = makeEdit(priceBox, 240, 64, 64, 24, "0", true)
+    makeLabel(priceBox, "Silber", 310, 68, 50, "GameFontHighlightSmall", C.muted)
+    makeButton(priceBox, "Setzen", 364, 64, 58, 24, function()
         local g = tonumber(f.goldEdit:GetText()) or 0
         local s = tonumber(f.silverEdit:GetText()) or 0
         local tot = g * 10000 + s * 100
@@ -298,33 +300,86 @@ function PT:BuildUI()
         end
     end)
 
-    f.custMarginHint = makeLabel(priceBox, "", 14, 114, 408, "GameFontNormalSmall", C.muted)
+    f.custMarginHint = makeLabel(priceBox, "", 14, 98, 408, "GameFontNormalSmall", C.muted)
 
-    makeLabel(pCust, "4   TAXI RUFEN", 460, 190, 436, "GameFontNormal", C.accent)
+    makeLabel(pCust, "4   TAXI RUFEN", 460, 164, 436, "GameFontNormal", C.accent)
     local postBox = CreateFrame("Frame", nil, pCust, "BackdropTemplate")
-    postBox:SetPoint("TOPLEFT", 460, -214)
-    postBox:SetSize(436, 228)
+    postBox:SetPoint("TOPLEFT", 460, -188)
+    postBox:SetSize(436, 142)
     backdrop(postBox, C.panel)
 
-    makeLabel(postBox, "Nachrichten-Vorschau (im Chat mit Enter bestaetigen):", 14, 12, 408, "GameFontHighlightSmall", C.muted)
+    makeLabel(postBox, "Nachrichten-Vorschau (im Chat mit Enter bestaetigen):", 14, 8, 408, "GameFontHighlightSmall", C.muted)
     local prevBg = CreateFrame("Frame", nil, postBox, "BackdropTemplate")
-    prevBg:SetPoint("TOPLEFT", 14, -32)
-    prevBg:SetSize(408, 56)
+    prevBg:SetPoint("TOPLEFT", 14, -26)
+    prevBg:SetSize(408, 40)
     backdrop(prevBg, C.bg)
-    f.custPreview = makeLabel(prevBg, "", 10, 10, 388, "GameFontHighlightSmall", C.gold)
-    f.custPreview:SetHeight(40)
+    f.custPreview = makeLabel(prevBg, "", 8, 6, 392, "GameFontHighlightSmall", C.gold)
+    f.custPreview:SetHeight(30)
     f.custPreview:SetJustifyV("TOP")
 
-    f.btnPostTaxi = makeButton(postBox, "In #PortalTaxi posten (Enter)", 14, 100, 214, 34, function()
+    f.btnPostTaxi = makeButton(postBox, "In #PortalTaxi posten (Enter)", 14, 72, 214, 30, function()
         PT:PostCustomerOrder(false)
     end, I.chat, true)
-    f.btnPostTrade = makeButton(postBox, "In /2 Handelschat posten", 236, 100, 186, 34, function()
+    f.btnPostTrade = makeButton(postBox, "In /2 Handelschat posten", 236, 72, 186, 30, function()
         PT:PostCustomerOrder(true)
     end, I.whisper)
 
-    f.custOrderStatus = makeLabel(postBox, "", 14, 148, 408, "GameFontHighlightSmall", C.text)
-    f.custOrderStatus:SetHeight(66)
+    f.custOrderStatus = makeLabel(postBox, "", 14, 108, 408, "GameFontHighlightSmall", C.text)
+    f.custOrderStatus:SetHeight(30)
     f.custOrderStatus:SetJustifyV("TOP")
+
+    -- Aktive Magier im Dienst (Live-Roster)
+    f.custMageHeader = makeLabel(pCust, "5   MAGIER IM DIENST (0)", 460, 342, 360, "GameFontNormal", C.accent)
+    f.mageOffset = 0
+    f.magePrev = makeButton(pCust, "<", 844, 338, 24, 20, function()
+        f.mageOffset = math.max(0, f.mageOffset - 2)
+        PT:RefreshUI()
+    end)
+    f.mageNext = makeButton(pCust, ">", 872, 338, 24, 20, function()
+        f.mageOffset = f.mageOffset + 2
+        PT:RefreshUI()
+    end)
+
+    local mageRosterBox = CreateFrame("Frame", nil, pCust, "BackdropTemplate")
+    mageRosterBox:SetPoint("TOPLEFT", 460, -364)
+    mageRosterBox:SetSize(436, 78)
+    backdrop(mageRosterBox, C.bg)
+    f.mageEmpty = makeLabel(mageRosterBox,
+        "Noch kein Magier im Dienst gemeldet.\nPoste dein Bounty — Magier sehen es live in #PortalTaxi & /2!",
+        14, 20, 408, "GameFontHighlightSmall", C.muted, "CENTER")
+    f.mageEmpty:SetHeight(42)
+
+    f.mageRows = {}
+    for i = 1, 2 do
+        local mr = CreateFrame("Button", nil, mageRosterBox)
+        mr:SetPoint("TOPLEFT", 1, -1 - (i - 1) * 38)
+        mr:SetSize(434, 38)
+        mr.fill = mr:CreateTexture(nil, "BACKGROUND")
+        mr.fill:SetAllPoints()
+        mr.icon = makeIcon(mr, I.portal, 8, 7, 24)
+        mr.title = makeLabel(mr, "", 38, 5, 286, "GameFontHighlightSmall", C.text)
+        mr.detail = makeLabel(mr, "", 38, 21, 286, "GameFontNormalSmall", C.muted)
+        mr.title:SetMaxLines(1)
+        mr.detail:SetMaxLines(1)
+        mr.reqBtn = makeButton(mr, "Anfragen", 336, 7, 88, 24, function()
+            if mr.mage then PT:RequestMageTaxi(mr.mage) end
+        end, I.whisper, true)
+        mr:SetScript("OnEnter", function(self)
+            if not self.mage then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetText(self.mage.sender .. (self.mage.isSelf and " (Du)" or ""))
+            GameTooltip:AddLine("Standort: " .. (self.mage.location or "?"), 0.9, 0.9, 1)
+            local minStr = (self.mage.minCopper and self.mage.minCopper > 0) and L.FormatMoney(self.mage.minCopper) or "VB"
+            GameTooltip:AddLine("Ab-Preis: " .. minStr, 0.96, 0.77, 0.42)
+            if self.mage.scrolls ~= nil then
+                GameTooltip:AddLine(string.format("Vorrat: %dx Rollen | %dx Runen", self.mage.scrolls or 0, self.mage.runes or 0), 0.45, 0.86, 0.67)
+            end
+            GameTooltip:AddLine("Klicke 'Anfragen' fuer direkte Whisper-Bestellung.", 0.7, 0.75, 0.85)
+            GameTooltip:Show()
+        end)
+        mr:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.mageRows[i] = mr
+    end
 
     ---------------------------------------------------------------------------
     -- TAB 2: MAGIER ("Bounty-Board")
@@ -334,9 +389,10 @@ function PT:BuildUI()
     pMage:SetSize(896, 446)
     f.pMage = pMage
 
-    makeLabel(pMage, "OFFENE BOUNTIES (LIVE)", 0, 0, 280, "GameFontNormal", C.accent)
-    f.mageDemoBtn = makeButton(pMage, "Demo testen", 306, -4, 98, 22, function() PT:InjectDemoBounties() end)
-    f.mageClearBtn = makeButton(pMage, "Leeren", 410, -4, 70, 22, function() PT:ClearBounties() end)
+    makeLabel(pMage, "OFFENE BOUNTIES", 0, 0, 150, "GameFontNormal", C.accent)
+    f.btnSortMode = makeButton(pMage, "Sort: Neueste", 156, -4, 120, 22, function() PT:CycleMageSort() end)
+    f.mageDemoBtn = makeButton(pMage, "Demo testen", 282, -4, 96, 22, function() PT:InjectDemoBounties() end)
+    f.mageClearBtn = makeButton(pMage, "Leeren", 384, -4, 96, 22, function() PT:ClearBounties() end)
 
     f.mageSearch = makeEdit(pMage, 0, 24, 216, 26, "Filter (Ort, Stadt, Spieler)...")
     f.mageSearch:SetScript("OnTextChanged", function(self)
@@ -386,9 +442,13 @@ function PT:BuildUI()
         row.detail:SetMaxLines(1)
         row.price = makeLabel(row, "", 340, 7, 128, "GameFontNormal", C.gold, "RIGHT")
         row.profit = makeLabel(row, "", 340, 26, 128, "GameFontNormalSmall", C.green, "RIGHT")
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-        row:SetScript("OnClick", function(self)
-            if self.bounty then
+        row:SetScript("OnClick", function(self, btn)
+            if not self.bounty then return end
+            if btn == "RightButton" then
+                PT:DismissBounty(self.bounty.id)
+            else
                 PT:SelectBounty(self.bounty.id)
             end
         end)
@@ -399,6 +459,7 @@ function PT:BuildUI()
             GameTooltip:AddLine("Ort: " .. self.bounty.location, 0.9, 0.9, 1)
             GameTooltip:AddLine("Quelle: " .. (self.bounty.channel or "?"), 0.7, 0.75, 0.85)
             GameTooltip:AddLine("\"" .. self.bounty.raw .. "\"", 0.96, 0.77, 0.42, true)
+            GameTooltip:AddLine("Linksklick: Auswaehlen  |  Rechtsklick: Ausblenden", 0.65, 0.7, 0.8)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -421,7 +482,14 @@ function PT:BuildUI()
     end)
 
     -- Rechte Spalte: Aktiver Auftrag & Secure 1-Klick-Buttons
-    makeLabel(pMage, "AUFTRAGS-COCKPIT", 498, 0, 398, "GameFontNormal", C.accent)
+    makeLabel(pMage, "AUFTRAGS-COCKPIT", 498, 0, 150, "GameFontNormal", C.accent)
+    f.btnDutyToggle = makeButton(pMage, "Im Dienst: AUS", 654, -4, 136, 22, function()
+        PT:SetMageOnDuty(not PT.db.mage.onDuty)
+    end)
+    f.btnSoundToggle = makeButton(pMage, "Ton: AN", 796, -4, 100, 22, function()
+        PT.db.mage.soundAlert = not PT.db.mage.soundAlert
+        PT:RefreshUI()
+    end)
     local dock = CreateFrame("Frame", nil, pMage, "BackdropTemplate")
     dock:SetPoint("TOPLEFT", 498, -24)
     dock:SetSize(398, 418)
@@ -473,8 +541,13 @@ function PT:BuildUI()
         PT:PostMageAd()
     end, I.chat)
 
-    f.mageBagNote = makeLabel(dock, "", 14, 350, 370, "GameFontHighlightSmall", C.muted)
-    f.mageBagNote:SetHeight(56)
+    f.btnAutoWhisper = makeButton(dock, "Auto-Whisper nach Invite: AUS", 14, 342, 370, 22, function()
+        PT.db.mage.autoWhisper = not PT.db.mage.autoWhisper
+        PT:RefreshUI()
+    end, I.whisper)
+
+    f.mageBagNote = makeLabel(dock, "", 14, 370, 370, "GameFontHighlightSmall", C.muted)
+    f.mageBagNote:SetHeight(42)
     f.mageBagNote:SetJustifyV("TOP")
 
     ---------------------------------------------------------------------------
@@ -518,13 +591,14 @@ function PT:BuildUI()
     f.statusText = makeLabel(footer, "", 10, 7, 876, "GameFontHighlightSmall", C.text)
     f.statusText:SetMaxLines(1)
 
-    -- Live-Timer fuer Alter der Bounties + Secure-Attributes Update
+    -- Live-Timer fuer Alter der Bounties/Magier + Secure-Attributes Update
     local elapsed = 0
     f:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
         if elapsed >= 1.5 then
             elapsed = 0
             PT:PruneBounties()
+            if PT.PruneMages then PT:PruneMages() end
             if f:IsShown() then PT:RefreshUI() end
         end
     end)
@@ -656,6 +730,7 @@ function PT:RefreshUI()
 
     -- Tab-Buttons
     local activeTab = self.db.ui.activeTab or (isMage and "MAGE" or "CUSTOMER")
+    f.tabCustomer.text:SetText((#self.state.mages > 0) and ("Taxi (" .. #self.state.mages .. " Magier)") or "Taxi rufen (Kunde)")
     f.tabMage.text:SetText("Bounty-Board (" .. #self.state.bounties .. ")")
     for key, btn in pairs({ CUSTOMER = f.tabCustomer, MAGE = f.tabMage, STATS = f.tabStats }) do
         btn.activeTab = (activeTab == key)
@@ -695,15 +770,67 @@ function PT:RefreshUI()
         self:RefreshPreview()
 
         local ord = self.state.activeOrder
-        if ord then
+        if ord and ord.mageStatus then
+            local statusDesc = (ord.mageStatus == "PORTING") and "portet jetzt zu dir ins Gasthaus!"
+                or (ord.mageStatus == "DONE" and "hat dein Portal gestellt!" or "hat uebernommen & ist unterwegs!")
             f.custOrderStatus:SetText(string.format(
-                "Aktuelle Bestellung (%s): %s -> %s fuer %s.\nOeffnet der Magier das Handelsfenster, erscheint ein 1-Klick-Goldbutton.",
-                formatAge(ord.postedAt), ord.location, ord.dest.label, L.FormatMoneyColored(ord.bountyCopper)
+                "|cff73dcabLive:|r Magier %s %s (%s -> %s)",
+                ord.assignedMage or "?", statusDesc, ord.location, ord.dest.label
+            ))
+        elseif ord then
+            f.custOrderStatus:SetText(string.format(
+                "Bestellung (%s): %s -> %s (%s)%s.\nIm Trade erscheint der 1-Klick-Goldbutton.",
+                formatAge(ord.postedAt), ord.location, ord.dest.label, L.FormatMoneyColored(ord.bountyCopper),
+                ord.assignedMage and (" an " .. ord.assignedMage) or ""
             ))
         else
-            f.custOrderStatus:SetText("So geht's: Ins Gasthaus stellen -> Stadt & Bounty waehlen -> Posten & Enter druecken.\nSobald ein Magier dich einlaedt, einfach annehmen — er portet zu dir.")
+            f.custOrderStatus:SetText("So geht's: Ins Gasthaus stellen -> Stadt & Bounty waehlen -> Posten & Enter.\nOder unten einen aktiven Magier im Dienst direkt anfluestern!")
+        end
+
+        -- Magier im Dienst Roster aktualisieren
+        local mages = self.state.mages or {}
+        f.custMageHeader:SetText("5   MAGIER IM DIENST (" .. #mages .. ")")
+        f.mageOffset = math.max(0, math.min(f.mageOffset, math.max(0, #mages - 2)))
+        f.mageEmpty:SetShown(#mages == 0)
+        setEnabledSafe(f.magePrev, f.mageOffset > 0)
+        setEnabledSafe(f.mageNext, (f.mageOffset + 2) < #mages)
+        for i, mr in ipairs(f.mageRows) do
+            local m = mages[i + f.mageOffset]
+            mr.mage = m
+            if m then
+                mr:Show()
+                mr.fill:SetColorTexture(0.08, 0.095, 0.14, i % 2 == 0 and 0.85 or 0.4)
+                local matBadge = (m.scrolls and m.scrolls > 0) and " |cff73dcab[Rolle ✓]|r" or (m.scrolls == 0 and " |cffff6666[0 Rollen]|r" or "")
+                mr.title:SetText((m.sender or "?") .. (m.isSelf and " |cffad92ff(Du)|r" or "") .. matBadge)
+                local priceStr = (m.minCopper and m.minCopper > 0) and ("ab " .. L.FormatMoney(m.minCopper, true)) or "VB"
+                mr.detail:SetText(string.format("%s  ·  %s  ·  vor %s", m.location or "?", priceStr, formatAge(m.seenAt)))
+                setEnabledSafe(mr.reqBtn, not InCombatLockdown() and not L.ChatLocked())
+            else
+                mr:Hide()
+            end
         end
     elseif activeTab == "MAGE" then
+        local onDuty = not not self.db.mage.onDuty
+        f.btnDutyToggle.text:SetText(onDuty and "Im Dienst: AN ✓" or "Im Dienst: AUS")
+        f.btnDutyToggle.customEdge = onDuty and C.green or C.edge
+        f.btnDutyToggle.customBg = onDuty and { 0.10, 0.28, 0.20, 1 } or C.panel
+        f.btnDutyToggle:SetBackdropBorderColor(unpack(f.btnDutyToggle.customEdge))
+        f.btnDutyToggle:SetBackdropColor(unpack(f.btnDutyToggle.customBg))
+        setEnabledSafe(f.btnDutyToggle, isMage)
+
+        local snd = not not self.db.mage.soundAlert
+        f.btnSoundToggle.text:SetText(snd and "Ton: AN ✓" or "Ton: AUS")
+        f.btnSoundToggle.customEdge = snd and C.accent or C.edge
+        f.btnSoundToggle:SetBackdropBorderColor(unpack(f.btnSoundToggle.customEdge))
+
+        local autoW = not not self.db.mage.autoWhisper
+        f.btnAutoWhisper.text:SetText(autoW and "Auto-Whisper nach Invite: AN ✓" or "Auto-Whisper nach Invite: AUS")
+        f.btnAutoWhisper.customEdge = autoW and C.accent or C.edge
+        f.btnAutoWhisper:SetBackdropBorderColor(unpack(f.btnAutoWhisper.customEdge))
+
+        local sortMode = self.db.mage.sortMode or "TIME"
+        f.btnSortMode.text:SetText(sortMode == "PRICE" and "Sort: Gold" or (sortMode == "REST" and "Sort: Gasthaus" or "Sort: Neueste"))
+
         for key, btn in pairs({ ALL = f.btnFilterAll, ADDON = f.btnFilterAddon, PRICED = f.btnFilterPriced }) do
             local act = (self.db.mage.filter == key)
             btn:SetBackdropBorderColor(unpack(act and C.accent or C.edge))
@@ -722,6 +849,25 @@ function PT:RefreshUI()
             end
         end
 
+        if sortMode == "PRICE" then
+            table.sort(filtered, function(a, b)
+                if (a.bountyCopper or 0) ~= (b.bountyCopper or 0) then
+                    return (a.bountyCopper or 0) > (b.bountyCopper or 0)
+                end
+                return (a.seenAt or 0) > (b.seenAt or 0)
+            end)
+        elseif sortMode == "REST" then
+            table.sort(filtered, function(a, b)
+                local ra = a.resting and 1 or 0
+                local rb = b.resting and 1 or 0
+                if ra ~= rb then return ra > rb end
+                if (a.bountyCopper or 0) ~= (b.bountyCopper or 0) then
+                    return (a.bountyCopper or 0) > (b.bountyCopper or 0)
+                end
+                return (a.seenAt or 0) > (b.seenAt or 0)
+            end)
+        end
+
         local ROW_COUNT = #f.bountyRows
         f.bountyOffset = math.max(0, math.min(f.bountyOffset, math.max(0, #filtered - ROW_COUNT)))
         f.bountyEmpty:SetShown(#filtered == 0)
@@ -738,7 +884,8 @@ function PT:RefreshUI()
                 row.fill:SetColorTexture(sel and 0.22 or 0.08, sel and 0.17 or 0.095, sel and 0.35 or 0.14, sel and 1 or (i % 2 == 0 and 0.8 or 0.35))
                 row.icon:SetTexture(b.dest.icon or I.portal)
                 row.title:SetText(b.sender .. "  →  " .. b.dest.label)
-                row.detail:SetText(string.format("%s  ·  %s  ·  vor %s", b.location, b.source == "addon" and "#PortalTaxi" or (b.channel or "Chat"), formatAge(b.seenAt)))
+                local restBadge = b.resting and "|cff73dcab[Inn ✓]|r" or (b.restingUnknown and "|cfff5c46b[Inn?]|r" or "|cffff6666[Kein Inn!]|r")
+                row.detail:SetText(string.format("%s %s · %s · %s", restBadge, b.location, b.source == "addon" and "#PortalTaxi" or (b.channel or "Chat"), formatAge(b.seenAt)))
                 if b.bountyCopper > 0 then
                     row.price:SetText(L.FormatMoneyColored(b.bountyCopper))
                     local net = b.bountyCopper - matTotal

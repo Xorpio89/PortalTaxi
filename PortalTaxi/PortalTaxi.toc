@@ -1,8 +1,8 @@
 ## Interface: 16001, 16002, 16003, 16100, 16200
 ## Title: PortalTaxi
-## Notes: Mage Portal Bounties & Scroll of Liminal Passage Taxi Service for WoW Forever. /pt
+## Notes: Mage Portal Bounties, On-Duty Roster & Scroll of Liminal Passage Taxi Service for WoW Forever. /pt
 ## Author: Xorpio89 (Oliver)
-## Version: 1.0.2-beta
+## Version: 1.1.0
 ## IconTexture: Interface\AddOns\PortalTaxi\Media\logo
 ## OptionalDeps: Auctionator
 ## SavedVariables: PortalTaxiDB

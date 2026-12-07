@@ -1,10 +1,12 @@
 local _, PT = ...
 
-PT.VERSION = "1.0.0"
+PT.VERSION = "1.1.0"
 PT.CHANNEL_NAME = "PortalTaxi"
+PT.ADDON_PREFIX = "PTAXI"
 PT.SCROLL_ITEM = 213548 -- Rolle des Schwellenübergangs / Scroll of Liminal Passage
 PT.RUNE_ITEM = 17032    -- Rune der Portale / Rune of Portals
 PT.BOUNTY_TTL = 900     -- 15 Minuten Ablaufzeit für offene Aufträge
+PT.MAGE_TTL = 180       -- 3 Minuten Timeout für Magier-Heartbeat im Dienst
 
 PT.Logic = {}
 local L = PT.Logic
@@ -275,6 +277,124 @@ function L.BuildOrderMessage(location, dest, bountyCopper, resting)
     return msg
 end
 
+function L.BuildMageRequestWhisper(location, dest, bountyCopper, resting)
+    local loc = L.Clean(location)
+    if loc == "" then loc = "Gasthaus" end
+    local destLabel = dest and dest.label or "Sturmwind"
+    local priceStr = (tonumber(bountyCopper) or 0) > 0 and L.FormatMoney(bountyCopper, false) or "Trinkgeld"
+    local restTag = resting and "Gasthaus" or "unterwegs - gehe sofort ins Inn"
+    local msg = string.format("[PortalTaxi] Hi! Stehe in %s (%s) und suche Portal nach %s fuer %s. Bist du frei fuer Rolle?", loc, restTag, destLabel, priceStr)
+    if #msg > 255 then
+        msg = string.sub(msg, 1, 255)
+    end
+    return msg
+end
+
+local function sanitizeField(value)
+    return (L.Clean(value):gsub("[%^\r\n\t]", " "))
+end
+
+function L.BuildDutyAddonMessage(onDuty, location, minCopper, scrolls, runes, faction)
+    return table.concat({
+        "DUTY",
+        onDuty and "1" or "0",
+        PT.VERSION,
+        sanitizeField(location),
+        tostring(math.floor(tonumber(minCopper) or 0)),
+        tostring(math.floor(tonumber(scrolls) or 0)),
+        tostring(math.floor(tonumber(runes) or 0)),
+        sanitizeField(faction or ""),
+    }, "^")
+end
+
+function L.BuildJobAddonMessage(status, destCode, location)
+    return table.concat({
+        "JOB",
+        sanitizeField(status or "ACCEPTED"),
+        sanitizeField(destCode or ""),
+        sanitizeField(location or ""),
+    }, "^")
+end
+
+function L.ParseAddonMessage(rawMsg, sender, distribution)
+    rawMsg = L.Public(rawMsg)
+    sender = L.Clean(sender)
+    if type(rawMsg) ~= "string" or rawMsg == "" or sender == "" then return nil end
+
+    local parts = {}
+    for part in (rawMsg .. "^"):gmatch("(.-)%^") do
+        parts[#parts + 1] = L.Clean(part)
+    end
+    local kind = parts[1]
+    if kind == "DUTY" then
+        return {
+            kind = "DUTY",
+            sender = sender,
+            onDuty = (parts[2] == "1"),
+            version = parts[3] or "?",
+            location = (parts[4] and parts[4] ~= "") and parts[4] or "Azeroth",
+            minCopper = tonumber(parts[5]) or 0,
+            scrolls = tonumber(parts[6]),
+            runes = tonumber(parts[7]),
+            faction = (parts[8] and parts[8] ~= "") and parts[8] or nil,
+            distribution = distribution or "ADDON",
+            seenAt = GetTime(),
+        }
+    elseif kind == "JOB" then
+        return {
+            kind = "JOB",
+            sender = sender,
+            status = parts[2] or "ACCEPTED",
+            destCode = parts[3] or "",
+            location = parts[4] or "",
+            seenAt = GetTime(),
+        }
+    end
+    return nil
+end
+
+function L.ParseChatMageAd(text, sender, channelLabel)
+    text = L.Clean(text)
+    sender = L.Clean(sender)
+    if text == "" or sender == "" then return nil end
+
+    local lo = string.lower(text)
+    if lo:find("wtb ", 1, true) or lo:find("suche ", 1, true) or lo:find("need port", 1, true) then
+        return nil
+    end
+
+    local isPTAd = lo:find("[portaltaxi]", 1, true) and (
+        lo:find("magier", 1, true)
+        or lo:find("mage-taxi", 1, true)
+        or lo:find("im dienst", 1, true)
+        or lo:find("rolle des schwellen", 1, true)
+    )
+    local isGenericMageAd = lo:find("wts ", 1, true) and lo:find("port", 1, true)
+        or lo:find("biete port", 1, true)
+        or lo:find("verkaufe port", 1, true)
+        or lo:find("selling port", 1, true)
+        or lo:find("mage taxi service", 1, true)
+
+    if not isPTAd and not isGenericMageAd then return nil end
+
+    local loc = text:match("[Ii]m Dienst in ([^|%(]+)") or text:match("[Ii]n ([A-ZÄÖÜ%w%-']+%s?[A-ZÄÖÜ%w%-']*)") or (channelLabel or "Handel")
+    local minCopper = L.ParseMoney(lo) or 0
+
+    return {
+        id = string.lower(L.ShortName(sender)),
+        sender = sender,
+        location = L.Clean(loc),
+        minCopper = minCopper,
+        scrolls = nil,
+        runes = nil,
+        onDuty = true,
+        source = isPTAd and "addon" or "chat",
+        channel = channelLabel or "Handel",
+        raw = text,
+        seenAt = GetTime(),
+    }
+end
+
 -- Parst sowohl strukturierte [PortalTaxi]-Nachrichten als auch normale Trade/LFG-Anfragen
 function L.ParseChatBounty(text, sender, channelLabel)
     text = L.Clean(text)
@@ -307,9 +427,11 @@ function L.ParseChatBounty(text, sender, channelLabel)
 
     -- 2) Hybrid-Scanner fuer normale Spieler im /2 Handelschat / Allgemein / LFG
     local lo = string.lower(text)
-    -- Ignoriere Verkaufs-Spam von Magiern ("biete port", "selling port", "wts port", "[PortalTaxi] Werbung")
+    -- Ignoriere Verkaufs-Spam und Magier-Dienstmeldungen
     if lo:find("wts ", 1, true) or lo:find("biete port", 1, true) or lo:find("verkaufe port", 1, true)
-        or lo:find("selling port", 1, true) or lo:find("mage taxi service", 1, true) then
+        or lo:find("selling port", 1, true) or lo:find("mage taxi service", 1, true)
+        or lo:find("magier mit rolle", 1, true) or lo:find("mage-taxi", 1, true)
+        or lo:find("magier im dienst", 1, true) or lo:find("im dienst in", 1, true) then
         return nil
     end
 
@@ -343,11 +465,15 @@ function L.ParseChatBounty(text, sender, channelLabel)
         guessedLoc = L.Clean(fromSpot)
     end
 
+    local explicitlyResting = (lo:find("gasthaus", 1, true) or lo:find("inn", 1, true)
+        or lo:find("ruhebereich", 1, true) or lo:find("resting", 1, true)) ~= nil
+
     return {
         id = sender .. ":" .. matchedDest.code,
         sender = sender,
         location = guessedLoc,
-        resting = true,
+        resting = explicitlyResting,
+        restingUnknown = not explicitlyResting,
         dest = matchedDest,
         bountyCopper = copper,
         source = "chat",
